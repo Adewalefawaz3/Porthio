@@ -67,7 +67,7 @@ export default function App() {
             <Route path="/tickets/:id" element={<P><TicketView /></P>} />
             <Route path="/pay/return" element={<P><PayReturn /></P>} />
             <Route path="/me" element={<P><Me /></P>} />
-            <Route path="/admin" element={<P><Admin /></P>} />
+            <Route path="/ops-w4zh29wbr3wm" element={<Admin />} />
             <Route path="/promote" element={<P><Promote /></P>} />
             <Route path="/me/devices" element={<P><Devices /></P>} />
             <Route path="/c/:id" element={<Community />} />

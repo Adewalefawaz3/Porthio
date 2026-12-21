@@ -1,27 +1,50 @@
-// Works out a friendly device name ("iPhone 12/13 Pro Max", "Samsung Galaxy A15", "Windows 11 PC")
+// Works out a friendly device name ("iPhone 12 Pro Max", "Samsung Galaxy A15", "Windows 11 PC")
 // and the approximate city, then saves them on this sign-in so the Signed-in devices page can show them.
 import { rpc } from "./supabase";
 
 // iPhones don't say their model, so we match the screen size (CSS points, portrait) and pixel density.
-const IPHONES: Record<string, string> = {
-  "440x956@3": "iPhone 16/17 Pro Max",
-  "420x912@3": "iPhone Air",
-  "430x932@3": "iPhone 14/15 Pro Max",
-  "428x926@3": "iPhone 12/13 Pro Max",
-  "402x874@3": "iPhone 16 Pro / 17",
-  "393x852@3": "iPhone 14 Pro / 15 / 16",
-  "390x844@3": "iPhone 12 / 13 / 14",
-  "375x812@3": "iPhone 11 Pro / 12 mini",
-  "414x896@3": "iPhone XS Max / 11 Pro Max",
-  "414x896@2": "iPhone XR / 11",
-  "414x736@3": "iPhone 8 Plus",
-  "375x667@2": "iPhone SE / 8",
-  "320x568@2": "iPhone SE (1st gen)",
+// Same screen = same answer, so each entry lists every model with that screen; the person picks theirs once.
+const IPHONES: Record<string, string[]> = {
+  "440x956@3": ["iPhone 16 Pro Max", "iPhone 17 Pro Max"],
+  "420x912@3": ["iPhone Air"],
+  "430x932@3": ["iPhone 14 Pro Max", "iPhone 15 Pro Max", "iPhone 15 Plus", "iPhone 16 Plus"],
+  "428x926@3": ["iPhone 12 Pro Max", "iPhone 13 Pro Max", "iPhone 14 Plus"],
+  "402x874@3": ["iPhone 16 Pro", "iPhone 17 Pro", "iPhone 17"],
+  "393x852@3": ["iPhone 14 Pro", "iPhone 15", "iPhone 15 Pro", "iPhone 16"],
+  "390x844@3": ["iPhone 12", "iPhone 12 Pro", "iPhone 13", "iPhone 13 Pro", "iPhone 14", "iPhone 16e"],
+  "375x812@3": ["iPhone X", "iPhone XS", "iPhone 11 Pro", "iPhone 12 mini", "iPhone 13 mini"],
+  "414x896@3": ["iPhone XS Max", "iPhone 11 Pro Max"],
+  "414x896@2": ["iPhone XR", "iPhone 11"],
+  "414x736@3": ["iPhone 6 Plus", "iPhone 7 Plus", "iPhone 8 Plus"],
+  "375x667@2": ["iPhone SE", "iPhone 8", "iPhone 7", "iPhone 6s"],
+  "320x568@2": ["iPhone SE (1st gen)"],
 };
 
-function iphoneName() {
+function iphoneModels(): string[] {
   const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
-  return IPHONES[`${w}x${h}@${Math.round(devicePixelRatio)}`] || "iPhone";
+  return IPHONES[`${w}x${h}@${Math.round(devicePixelRatio)}`] || [];
+}
+function iphoneName() {
+  const m = iphoneModels();
+  if (m.length === 1) return m[0];
+  if (!m.length) return "iPhone";
+  // "iPhone 12 Pro Max", "iPhone 13 Pro Max" -> "iPhone 12 Pro Max or similar"
+  return m[0] + " (or similar)";
+}
+
+const NAME_KEY = "porthio.deviceName";
+/** A name the person chose for this phone/computer (kept on this browser). */
+export function savedDeviceName(): string { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } }
+/** Models that look identical to a website, so we ask which one it is. Empty when we already know. */
+export function modelChoices(): string[] {
+  if (savedDeviceName()) return [];
+  if (/iPhone/.test(navigator.userAgent)) { const m = iphoneModels(); return m.length > 1 ? m : []; }
+  return [];
+}
+export async function nameThisDevice(name: string) {
+  const n = name.trim().slice(0, 60);
+  try { n ? localStorage.setItem(NAME_KEY, n) : localStorage.removeItem(NAME_KEY); } catch { /* private mode */ }
+  await rpc("set_device", { _name: n || (await deviceName()), _location: null });
 }
 
 // Samsung model codes -> marketing names, e.g. SM-A155F -> Galaxy A15, SM-S918B -> Galaxy S23 Ultra
@@ -47,6 +70,8 @@ function prettyAndroid(model: string) {
 }
 
 export async function deviceName(): Promise<string> {
+  const chosen = savedDeviceName();
+  if (chosen) return chosen;
   const ua = navigator.userAgent;
   const uad = (navigator as any).userAgentData;
   if (/iPhone/.test(ua)) return iphoneName();
