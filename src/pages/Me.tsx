@@ -112,7 +112,7 @@ export default function Me() {
 
       <Sheet open={sheet === "profile"} title="Edit profile" onClose={() => setSheet(null)}>
         <form className="stack" onSubmit={async (e) => { await save(e); setSheet(null); }}>
-          <label className="field"><span>Name people see</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
+          <label className="field"><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
           {profile?.avatar_path && <button type="button" className="link" onClick={async () => { await supabase.from("profiles").update({ avatar_path: null }).eq("id", session!.user.id); await refreshProfile(); toast("Photo removed"); }}>Remove profile photo</button>}
           <label className="field"><span>School or community (optional)</span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. UNILORIN" /></label>
           <button className="btn primary block" disabled={busy}>Save</button>
