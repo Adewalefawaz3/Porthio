@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from "@supabase/supabase-js";
 import { isSharedDevice, setSharedDevice, supabase } from "./supabase";
 
-export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null };
+export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null; avatar_path?: string | null };
 type Ctx = {
   session: Session | null;
   profile: Profile | null;
@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); setIsAdmin(false); return; }
     const [{ data: p }, { data: a }] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, school, promo_code").eq("id", s.user.id).maybeSingle(),
+      supabase.from("profiles").select("id, display_name, school, promo_code, avatar_path").eq("id", s.user.id).maybeSingle(),
       supabase.from("platform_admins").select("user_id").eq("user_id", s.user.id).maybeSingle(),
     ]);
     setProfile(p as Profile | null);

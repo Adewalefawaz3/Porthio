@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { avatarColor, initials } from "../lib/util";
-import { errText, rpc } from "../lib/supabase";
+import { avatarUrl, errText, rpc } from "../lib/supabase";
 
-export function Avatar({ name, seed, size = 40 }: { name?: string | null; seed?: string | null; size?: number }) {
+/** Round avatar: shows the uploaded photo when there is one, otherwise coloured initials. */
+export function Avatar({ name, seed, size = 40, path }: { name?: string | null; seed?: string | null; size?: number; path?: string | null }) {
+  const [broken, setBroken] = useState(false);
+  const src = !broken ? avatarUrl(path, size > 64 ? 512 : 160) : null;
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: avatarColor(seed || name) }} aria-hidden>
-      {initials(name)}
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: src ? "var(--elev)" : avatarColor(seed || name) }} aria-hidden>
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" width={size} height={size} onError={() => setBroken(true)} /> : initials(name)}
     </span>
   );
 }
@@ -158,6 +161,15 @@ const PATHS: Record<string, string> = {
   feed: "M4 4h16v16H4zM4 12h16M9 8h.01",
   users: "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.4M15.5 4.2a3.5 3.5 0 0 1 0 6.6",
   chevron: "M9 6l6 6-6 6",
+  chart: "M5 20V10M12 20V4M19 20v-7",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+  micoff: "M3 3l18 18M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M19 11a7 7 0 0 1-1.1 3.8M5 11a7 7 0 0 0 11.7 5.2M12 18v3",
+  speaker: "M4 9v6h4l5 4V5L8 9zM16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12",
+  edit: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16zM13.5 6.5l4 4",
+  calendar2: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
   eyeoff: "M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2",
 };

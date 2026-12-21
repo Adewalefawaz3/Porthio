@@ -3,7 +3,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const allowed = (Deno.env.get("SITE_URL") || "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+const allowed = (Deno.env.get("SITE_URL") || "https://porthio.adewalefawaz3.workers.dev").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
 function cors(origin: string | null) {
   const o = origin && (allowed.length === 0 || allowed.includes(origin) || origin.startsWith("http://localhost")) ? origin : allowed[0] || "*";
   return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };

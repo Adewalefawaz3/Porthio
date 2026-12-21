@@ -55,10 +55,10 @@ export function JoinPreview() {
         {g === null && <div className="card center"><h2>This invite is not valid</h2><p className="muted">The link may have been reset. Ask for a new one.</p><Link to="/" className="btn">Go home</Link></div>}
         {g && (
           <div className="card center invite">
-            <Avatar name={g.name} seed={g.group_id} size={72} />
+            <Avatar name={g.name} seed={g.group_id} path={g.avatar_path} size={88} />
             <h2>{g.name}</h2>
             {g.description && <p>{g.description}</p>}
-            <p className="muted">{g.member_count} {g.member_count === 1 ? "member" : "members"} · {g.join_mode === "auto" ? "Open to anyone with the link" : "Admins approve new members"}</p>
+            <p className="muted">{g.member_count} {g.member_count === 1 ? "member" : "members"} · {g.join_mode === "auto" ? "Anyone with the link can join" : "An admin approves new members"}</p>
             {!session ? (
               <>
                 <Link to={`/auth?mode=signup&next=/j/${code}`} className="btn primary block lg">Create account to join</Link>
@@ -68,13 +68,13 @@ export function JoinPreview() {
               <Link to={`/g/${g.group_id}`} className="btn primary block lg">Open group</Link>
             ) : g.has_request ? (
               <>
-                <p className="notice">Your request is waiting for an admin.</p>
+                <p className="notice">Request sent. You'll get in as soon as an admin approves you.</p>
                 <button className="btn block" onClick={async () => { await rpc("cancel_join_request", { _group: g.group_id }); setG({ ...g, has_request: false }); }}>Cancel request</button>
               </>
             ) : g.joining_paused ? (
-              <p className="notice">This group is not accepting new members right now.</p>
+              <p className="notice">This group has paused new joins. Try again later.</p>
             ) : (
-              <button className="btn primary block lg" disabled={busy} onClick={join}>{busy ? "Joining..." : g.join_mode === "auto" ? "Join group" : "Ask to join"}</button>
+              <button className="btn primary block lg" disabled={busy} onClick={join}>{busy ? "Joining..." : g.join_mode === "auto" ? "Join group" : "Request to join"}</button>
             )}
           </div>
         )}

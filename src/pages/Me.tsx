@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { squareAvatar } from "../lib/image";
 import { Link } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Avatar, Icon, Sheet, Wordmark, toast } from "../components/ui";
@@ -15,6 +16,22 @@ export default function Me() {
   const [school, setSchool] = useState(profile?.school || "");
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "profile" | "password">(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  async function setPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f || !session) return;
+    setBusy(true);
+    try {
+      const blob = await squareAvatar(f, 512);
+      const path = `${session.user.id}/avatar-${Date.now()}.jpg`;
+      const { error } = await supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) throw error;
+      const { error: e2 } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", session.user.id);
+      if (e2) throw e2;
+      await refreshProfile(); toast("Profile photo updated", "ok");
+    } catch (err) { toast(errText(err), "err"); }
+    setBusy(false);
+  }
   const [theme, setTheme] = useState(getTheme);
   const [pw, setPw] = useState({ old: "", next: "" });
   const [canInstall, setCanInstall] = useState(!!deferredPrompt);
@@ -53,7 +70,11 @@ export default function Me() {
       <PageHead title="Me" />
       <div className="page narrow stack">
         <div className="profile-card">
-          <Avatar name={profile?.display_name} seed={session?.user.id} size={64} />
+          <button className="pc-photo" onClick={() => photoRef.current?.click()} aria-label="Change profile photo" disabled={busy}>
+            <Avatar name={profile?.display_name} seed={session?.user.id} path={profile?.avatar_path} size={72} />
+            <span className="ip-cam">{busy ? "…" : <Icon name="camera" size={14} />}</span>
+          </button>
+          <input ref={photoRef} type="file" accept="image/*" hidden onChange={setPhoto} />
           <div className="grow">
             <strong className="pc-name">{profile?.display_name}</strong>
             <small className="muted block">{email}</small>
@@ -92,6 +113,7 @@ export default function Me() {
       <Sheet open={sheet === "profile"} title="Edit profile" onClose={() => setSheet(null)}>
         <form className="stack" onSubmit={async (e) => { await save(e); setSheet(null); }}>
           <label className="field"><span>Name people see</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
+          {profile?.avatar_path && <button type="button" className="link" onClick={async () => { await supabase.from("profiles").update({ avatar_path: null }).eq("id", session!.user.id); await refreshProfile(); toast("Photo removed"); }}>Remove profile photo</button>}
           <label className="field"><span>School or community (optional)</span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. UNILORIN" /></label>
           <button className="btn primary block" disabled={busy}>Save</button>
         </form>

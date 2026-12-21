@@ -36,6 +36,11 @@ export const supabase = createClient(SUPABASE_URL || "http://localhost", KEY || 
   auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
 });
 
+export function avatarUrl(path?: string | null, _px = 160) {
+  if (!path) return null;
+  return supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+}
+
 export function posterUrl(path?: string | null) {
   if (!path) return null;
   return supabase.storage.from("event-posters").getPublicUrl(path).data.publicUrl;

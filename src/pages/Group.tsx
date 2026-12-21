@@ -1,28 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
-import { Avatar, Icon, Spinner, Tabs } from "../components/ui";
+import { Avatar, Icon, Spinner, toast } from "../components/ui";
+import { useVoiceRoom } from "../lib/voice";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import Chat from "../components/group/Chat";
-import Polls from "../components/group/Polls";
-import Files from "../components/group/Files";
-import Schedule from "../components/group/Schedule";
 import Info, { type InfoTab } from "../components/group/Info";
 import type { Ctx, Group as G, Member } from "../components/group/types";
 
-type Tab = "chat" | "polls" | "files" | "schedule";
 
 export default function Group() {
   const { id = "" } = useParams();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const me = session!.user.id;
   const [params, setParams] = useSearchParams();
   const [group, setGroup] = useState<G | null | undefined>(undefined);
   const [members, setMembers] = useState<Map<string, Member>>(new Map());
   const [requests, setRequests] = useState(0);
   const [error, setError] = useState("");
-  const tab = (params.get("tab") as Tab) || "chat";
   const info = params.get("info") as InfoTab | null;
 
   const loadGroup = useCallback(async () => {
@@ -54,9 +50,15 @@ export default function Group() {
   }, [id, isAdmin, loadRequests]);
 
   const ctx: Ctx | null = useMemo(() => group ? { group, me, myRole, isAdmin, members, reloadMembers: loadMembers } : null, [group, me, myRole, isAdmin, members, loadMembers]);
-  const setTab = (t: Tab) => { const p = new URLSearchParams(params); if (t === "chat") p.delete("tab"); else p.set("tab", t); setParams(p, { replace: true }); };
   const setInfo = (t: InfoTab | null) => { const p = new URLSearchParams(params); if (t) p.set("info", t); else p.delete("info"); setParams(p, { replace: true }); };
   const refresh = () => { loadGroup(); loadMembers(); loadRequests(); };
+
+  const voice = useVoiceRoom(id, me, profile?.display_name || "Member", profile?.avatar_path || null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  async function startVoice() {
+    setVoiceOpen(true);
+    if (!voice.joined) { try { await voice.join(); } catch (e) { toast(errText(e), "err"); setVoiceOpen(false); } }
+  }
 
   if (group === undefined) return <Shell hideNav><Spinner /></Shell>;
   if (!group || !ctx) return (
@@ -68,29 +70,69 @@ export default function Group() {
       </div>
     </Shell>
   );
+  const inCall = voice.people.length;
 
   return (
     <Shell hideNav>
       <div className="group-page">
         <header className="group-head">
           <Link to="/chats" className="icon-btn" aria-label="Back"><Icon name="back" /></Link>
-          <button className="group-title" onClick={() => setInfo("overview")}>
-            <Avatar name={group.name} seed={group.id} size={38} />
-            <span className="grow"><strong className="ellipsis">{group.name}</strong><small className="muted">{members.size} {members.size === 1 ? "member" : "members"} · tap for info</small></span>
+          <button className="group-title" onClick={() => setInfo("members")}>
+            <Avatar name={group.name} seed={group.id} path={group.avatar_path} size={40} />
+            <span className="grow"><strong className="ellipsis">{group.name}</strong>
+              <small className="muted ellipsis">{inCall ? `🔊 ${inCall} in voice chat` : `${members.size} ${members.size === 1 ? "member" : "members"}`}</small></span>
           </button>
-          <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "requests" : "overview")} aria-label="Group info">
+          <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice chat" title="Voice chat"><Icon name="speaker" /></button>
+          <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "members" : "members")} aria-label="Group info">
             <Icon name="info" />{isAdmin && requests > 0 && <span className="badge">{requests}</span>}
           </button>
         </header>
-        <Tabs value={tab} onChange={setTab} items={[{ id: "chat", label: "Chat" }, { id: "polls", label: "Polls" }, { id: "files", label: "Files" }, { id: "schedule", label: "Schedule" }]} />
-        <div className="group-body">
-          {tab === "chat" && <Chat ctx={ctx} />}
-          {tab === "polls" && <Polls ctx={ctx} />}
-          {tab === "files" && <Files ctx={ctx} />}
-          {tab === "schedule" && <Schedule ctx={ctx} />}
-        </div>
+        {inCall > 0 && !voice.joined && (
+          <button className="voice-bar" onClick={startVoice}>
+            <span className="vb-avs">{voice.people.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} seed={p.id} path={p.avatar} size={24} />)}</span>
+            <span className="grow">Voice chat is live · {inCall} {inCall === 1 ? "person" : "people"}</span>
+            <span className="btn sm primary">Join</span>
+          </button>
+        )}
+        {voice.joined && !voiceOpen && (
+          <button className="voice-bar on" onClick={() => setVoiceOpen(true)}>
+            <span className="live-dot" /><span className="grow">You're in voice chat{voice.muted ? " (muted)" : ""}</span><span className="muted small">Tap to open</span>
+          </button>
+        )}
+        <div className="group-body"><Chat ctx={ctx} /></div>
       </div>
-      <Info ctx={ctx} open={!!info} tab={info || "overview"} setTab={(t) => setInfo(t)} onClose={() => setInfo(null)} onChanged={refresh} requests={requests} />
+      <Info ctx={ctx} open={!!info} tab={info || "members"} setTab={(t) => setInfo(t)} onClose={() => setInfo(null)} onChanged={refresh} requests={requests} onVoice={startVoice} />
+      <VoiceSheet open={voiceOpen} onClose={() => setVoiceOpen(false)} voice={voice} group={group} me={me} />
     </Shell>
+  );
+}
+
+function VoiceSheet({ open, onClose, voice, group, me }: { open: boolean; onClose: () => void; voice: ReturnType<typeof useVoiceRoom>; group: G; me: string }) {
+  if (!open) return null;
+  return (
+    <div className="voice-sheet" role="dialog" aria-label="Voice chat">
+      <div className="vs-top">
+        <button className="icon-btn" onClick={onClose} aria-label="Minimise"><Icon name="back" /></button>
+        <span className="grow center"><strong>Voice chat</strong><small className="muted block">{group.name}</small></span>
+        <span style={{ width: 40 }} />
+      </div>
+      <div className="vs-grid">
+        {voice.connecting && !voice.people.length && <p className="muted">Connecting…</p>}
+        {voice.people.map((p) => (
+          <div key={p.id} className={"vs-person" + (p.muted ? " muted" : "")}>
+            <Avatar name={p.name} seed={p.id} path={p.avatar} size={76} />
+            <strong className="ellipsis">{p.id === me ? "You" : p.name}</strong>
+            {p.muted && <span className="vs-mute"><Icon name="micoff" size={14} /></span>}
+          </div>
+        ))}
+      </div>
+      <p className="muted small center vs-note">Voice chat is for group members only. Works best for up to 8 people on a good network.</p>
+      <div className="vs-controls">
+        {voice.joined ? <>
+          <button className={"vs-btn" + (voice.muted ? " off" : "")} onClick={voice.toggleMute}><Icon name={voice.muted ? "micoff" : "mic"} size={26} /><small>{voice.muted ? "Unmute" : "Mute"}</small></button>
+          <button className="vs-btn leave" onClick={async () => { await voice.leave(); onClose(); }}><Icon name="phone" size={26} /><small>Leave</small></button>
+        </> : <button className="vs-btn join" onClick={() => voice.join().catch((e) => toast(errText(e), "err"))}><Icon name="mic" size={26} /><small>Join</small></button>}
+      </div>
+    </div>
   );
 }

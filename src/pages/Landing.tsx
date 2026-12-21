@@ -55,7 +55,7 @@ export default function Landing() {
       <section className="pillars">
         {[
           ["megaphone", "t-orange", "Announcements nobody misses", "Pinned to the top, with “seen by 96 of 128” so reps know who got the message."],
-          ["shield", "t-blue", "You control who gets in", "One invite link. Approve each request, or let people in straight away. Remove spammers in a tap."],
+          ["shield", "t-blue", "You control who gets in", "One invite link. Approve each new member, or auto-accept. Remove spammers in a tap."],
           ["mic", "t-pink", "Voice notes, polls and files", "Everything a class group needs: past questions, quick polls, timetables and voice notes."],
           ["lock", "t-green", "Safe on shared computers", "Tick “shared device” and you're signed out when you leave. No one sees your chats on a café PC."],
           ["ticket", "t-purple", "Campus events with tickets", "Find parties, talks and shows. Get a QR ticket and join the official event chat."],

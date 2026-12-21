@@ -5,7 +5,7 @@ import { Avatar, ErrorBox, Icon, Spinner } from "../components/ui";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, clock, dayLabel } from "../lib/util";
 
-type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string };
+type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null };
 
 export default function Chats() {
   const [groups, setGroups] = useState<G[] | null>(null);
@@ -22,16 +22,19 @@ export default function Chats() {
   }, []);
   useEffect(() => {
     load();
-    const ch = supabase.channel("my-inbox").on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => load()).subscribe();
+    // new messages refresh the list, at most about once a second (keeps busy groups smooth)
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { if (!t) t = setTimeout(() => { t = undefined; load(); }, 900); };
+    const ch = supabase.channel("my-inbox").on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, soon).subscribe();
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);
-    return () => { supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); };
+    return () => { clearTimeout(t); supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); };
   }, [load]);
 
   const todays = today.filter((t) => t.section === "today");
   const upcoming = today.filter((t) => t.section === "upcoming");
   const preview = (g: G) => !g.last_at ? "No messages yet" :
-    `${g.last_sender ? g.last_sender.split(" ")[0] + ": " : ""}${g.last_kind === "voice" ? "Voice note" : g.last_kind === "file" ? "File" : g.last_body || ""}`;
+    `${g.last_sender ? g.last_sender.split(" ")[0] + ": " : ""}${g.last_kind === "voice" ? "🎤 Voice note" : g.last_kind === "file" ? "📎 File" : g.last_kind === "poll" ? "📊 " + (g.last_body || "Poll") : g.last_body || ""}`;
 
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "unread" | "admin">("all");
@@ -60,7 +63,7 @@ export default function Chats() {
         <div className="chips">
           <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All</button>
           <button className={"chip" + (filter === "unread" ? " on" : "")} onClick={() => setFilter("unread")}>Unread{unreadCount ? <b>{unreadCount}</b> : null}</button>
-          <button className={"chip" + (filter === "admin" ? " on" : "")} onClick={() => setFilter("admin")}>I manage</button>
+          <button className={"chip" + (filter === "admin" ? " on" : "")} onClick={() => setFilter("admin")}>Admin</button>
         </div>
       </header>
       <div className="page chats-page">
@@ -79,7 +82,7 @@ export default function Chats() {
         {waiting.map((w) => (
           <div key={w.group_id} className="chat-row pending-row">
             <span className="tile t-gray"><Icon name="lock" size={18} /></span>
-            <span className="grow"><strong className="ellipsis">{w.name}</strong><small className="muted">Waiting for an admin to let you in · {ago(w.created_at)}</small></span>
+            <span className="grow"><strong className="ellipsis">{w.name}</strong><small className="muted">Request sent · waiting for admin approval</small></span>
           </div>
         ))}
 
@@ -101,7 +104,7 @@ export default function Chats() {
           {shown.map((g) => (
             <li key={g.id}>
               <Link to={`/g/${g.id}`} className={"chat-row" + (g.unread > 0 ? " unread" : "")}>
-                <Avatar name={g.name} seed={g.id} size={52} />
+                <Avatar name={g.name} seed={g.id} path={g.avatar_path} size={52} />
                 <span className="grow">
                   <span className="cr-line"><strong className="ellipsis">{g.name}</strong><small className="cr-time">{timeLabel(g.last_at || g.created_at)}</small></span>
                   <span className="cr-line">

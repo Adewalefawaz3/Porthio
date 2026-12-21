@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Icon, ReportSheet, toast } from "../ui";
+import { Avatar, Icon, ReportSheet, Sheet, toast } from "../ui";
+import { NewPoll, PollCard, usePolls } from "./PollKit";
+import { shrinkImage } from "../../lib/image";
 import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
 import { avatarColor, fileSize, mmss, safeName, timeOnly, dayLabel, uid } from "../../lib/util";
 import type { Ctx, Msg } from "./types";
@@ -23,7 +25,12 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
   const [reads, setReads] = useState<Record<number, number>>({});
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const docRef = useRef<HTMLInputElement>(null);
+  const [attach, setAttach] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const pollKit = usePolls(gid);
   const seenAnn = useRef(new Set<number>());
 
   const canPost = group.posting === "everyone" || isAdmin;
@@ -132,12 +139,18 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     queue({ client_id: uid(), kind: announce ? "announcement" : "text", body });
     setAnnounce(false);
   }
-  function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+  async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = [...(e.target.files || [])].slice(0, 10);
     e.target.value = "";
-    if (!f) return;
-    if (f.size > MAX_FILE) return toast("Files can be up to 10 MB", "err");
-    queue({ client_id: uid(), kind: "file", blob: f, name: f.name, mime: f.type || "application/octet-stream" });
+    for (const f0 of files) {
+      let f: Blob = f0; let name = f0.name; let mime = f0.type || "application/octet-stream";
+      // photos are shrunk before sending: faster on slow networks, same look on a phone screen
+      if (/^image\/(jpeg|png|webp)$/.test(mime) && f0.size > 300 * 1024) {
+        try { f = await shrinkImage(f0, 1600, 0.8); mime = "image/jpeg"; name = name.replace(/\.(png|webp|jpe?g)$/i, "") + ".jpg"; } catch { /* send original */ }
+      }
+      if (f.size > MAX_FILE) { toast(`${name} is over 10 MB`, "err"); continue; }
+      queue({ client_id: uid(), kind: "file", blob: f, name, mime });
+    }
   }
 
   async function act(kind: "copy" | "pin" | "delete" | "report") {
@@ -169,37 +182,49 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       <div className="msgs" ref={listRef} onScroll={onScroll}>
         {more && loaded && msgs.length >= PAGE && <button className="btn sm ghost center-btn" onClick={loadEarlier}>Load earlier messages</button>}
         {loaded && msgs.length === 0 && pending.length === 0 && <div className="empty small"><strong>No messages yet</strong><p>Say hello, or share the invite link from Group info.</p></div>}
-        {msgs.map((m) => {
+        {msgs.map((m, i) => {
           const day = dayLabel(m.created_at);
           const sep = day !== lastDay ? <div className="day-sep" key={"d" + m.id}><span>{day}</span></div> : null;
           lastDay = day;
           const mine = m.user_id === me;
+          const prev = i > 0 ? msgs[i - 1] : null;
+          const cont = !sep && !!prev && prev.user_id === m.user_id && prev.kind !== "announcement" && m.kind !== "announcement"
+            && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60e3;
+          const who = members.get(m.user_id);
           return (
-            <div key={m.id} id={"m" + m.id}>
+            <div key={m.id} id={"m" + m.id} className="msg-wrap">
               {sep}
-              <div className={`bubble ${mine ? "mine" : ""} ${m.kind === "announcement" ? "ann" : ""} ${sel?.id === m.id ? "sel" : ""}`}
-                onClick={() => !m.deleted_at && setSel(sel?.id === m.id ? null : m)}>
-                {m.kind === "announcement" && <div className="ann-label"><Icon name="megaphone" size={14} /> Announcement</div>}
-                {!mine && <div className="who" style={{ color: avatarColor(m.user_id) }}>{name(m.user_id)}</div>}
-                {m.deleted_at ? <em className="muted">Message deleted</em> : <Body m={m} />}
-                <div className="meta">
-                  {m.pinned_at && m.kind !== "announcement" && <Icon name="pin" size={12} />}
-                  {isAdmin && m.kind === "announcement" && !m.deleted_at && <span>Seen by {reads[m.id] ?? 0} of {Math.max(members.size - 1, 0)} · </span>}
-                  {timeOnly(m.created_at)}
+              <div className={`msg-row ${mine ? "me" : "them"}${cont ? " cont" : ""}${m.kind === "announcement" ? " wide" : ""}`}>
+                {!mine && m.kind !== "announcement" && <span className="msg-av">{!cont && <Avatar name={who?.display_name || "?"} seed={m.user_id} path={who?.avatar_path} size={30} />}</span>}
+                <div className={`bubble ${mine ? "mine" : ""} ${m.kind === "announcement" ? "ann" : ""} ${m.kind === "poll" ? "pollb" : ""} ${sel?.id === m.id ? "sel" : ""}`}
+                  onClick={() => !m.deleted_at && m.kind !== "poll" && setSel(sel?.id === m.id ? null : m)}
+                  onContextMenu={(e) => { e.preventDefault(); if (!m.deleted_at) setSel(m); }}>
+                  {m.kind === "announcement" && <div className="ann-label"><Icon name="megaphone" size={14} /> Announcement{!mine && " · " + name(m.user_id)}</div>}
+                  {!mine && !cont && m.kind !== "announcement" && <div className="who" style={{ color: avatarColor(m.user_id) }}>{name(m.user_id)}{who && who.role !== "member" && <span className="role-tag">{who.role === "owner" ? "Owner" : "Admin"}</span>}</div>}
+                  {m.deleted_at ? <em className="muted">This message was deleted</em>
+                    : m.kind === "poll" ? <PollCard poll={m.poll_id ? pollKit.polls.get(m.poll_id) : undefined} canClose={m.user_id === me || isAdmin}
+                        onVote={(o) => m.poll_id && pollKit.vote(m.poll_id, o)} onClose={() => m.poll_id && pollKit.close(m.poll_id)} />
+                    : <Body m={m} />}
+                  <div className="meta">
+                    {m.pinned_at && m.kind !== "announcement" && <Icon name="pin" size={12} />}
+                    {isAdmin && m.kind === "announcement" && !m.deleted_at && <span>Seen by {reads[m.id] ?? 0} of {Math.max(members.size - 1, 0)} · </span>}
+                    {timeOnly(m.created_at)}
+                    {mine && <Icon name="check" size={13} />}
+                  </div>
                 </div>
               </div>
             </div>
           );
         })}
         {pending.map((p) => (
-          <div key={p.client_id} className={`bubble mine pending ${p.failed ? "failed" : ""}`}>
+          <div key={p.client_id} className="msg-row me"><div className={`bubble mine pending ${p.failed ? "failed" : ""}`}>
             {p.kind === "voice" ? <span>Voice note ({mmss(p.duration)})</span> : p.kind === "file" ? <span><Icon name="file" size={16} /> {p.name}</span> : <div className="text">{p.body}</div>}
             <div className="meta">{p.failed ? <>
               <span className="err-text">Not sent: {p.failed}</span>
               <button className="link" onClick={(e) => { e.stopPropagation(); deliver(p); }}>Try again</button>
               <button className="link" onClick={(e) => { e.stopPropagation(); setPending((x) => x.filter((i) => i.client_id !== p.client_id)); }}>Delete</button>
-            </> : "Sending..."}</div>
-          </div>
+            </> : <><Icon name="clock" size={12} /> Sending</>}</div>
+          </div></div>
         ))}
       </div>
 
@@ -214,14 +239,25 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       )}
 
       {canPost ? (
-        <Composer text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={isAdmin ? setAnnounce : undefined}
-          onAttach={() => fileRef.current?.click()}
+        <Composer text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={setAnnounce}
+          onAttach={() => setAttach(true)}
           onVoice={(blob, mime, ms) => queue({ client_id: uid(), kind: "voice", blob, mime, duration: ms, name: "voice." + (mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm") })} />
       ) : (
         <div className="composer locked">Only admins can post in this group right now.</div>
       )}
-      <input ref={fileRef} type="file" hidden onChange={pickFile}
-        accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" />
+      <input ref={photoRef} type="file" hidden multiple accept="image/*" onChange={pickFile} />
+      <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={pickFile} />
+      <input ref={docRef} type="file" hidden multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" onChange={pickFile} />
+      <Sheet open={attach} title="Share" onClose={() => setAttach(false)}>
+        <div className="attach-grid">
+          <button onClick={() => { setAttach(false); photoRef.current?.click(); }}><span className="tile t-blue"><Icon name="image" size={22} /></span>Photos</button>
+          <button onClick={() => { setAttach(false); camRef.current?.click(); }}><span className="tile t-pink"><Icon name="camera" size={22} /></span>Camera</button>
+          <button onClick={() => { setAttach(false); docRef.current?.click(); }}><span className="tile t-purple"><Icon name="file" size={22} /></span>Document</button>
+          <button onClick={() => { setAttach(false); setPollOpen(true); }}><span className="tile t-orange"><Icon name="chart" size={22} /></span>Poll</button>
+          {isAdmin && <button onClick={() => { setAttach(false); setAnnounce(true); }}><span className="tile t-green"><Icon name="megaphone" size={22} /></span>Announcement</button>}
+        </div>
+      </Sheet>
+      <NewPoll open={pollOpen} onClose={() => setPollOpen(false)} groupId={gid} onDone={() => { setPollOpen(false); stick.current = true; pollKit.reload(); }} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
     </div>
   );
@@ -339,12 +375,9 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
     </div>
   );
   return (
-    <form className="composer" onSubmit={onSend}>
-      {setAnnounce && (
-        <button type="button" className={"icon-btn" + (announce ? " on" : "")} onClick={() => setAnnounce(!announce)}
-          aria-pressed={announce} title="Post as a pinned announcement" aria-label="Announcement"><Icon name="megaphone" /></button>
-      )}
-      <button type="button" className="icon-btn" onClick={onAttach} aria-label="Attach a file"><Icon name="clip" /></button>
+    <form className={"composer" + (announce ? " announcing" : "")} onSubmit={onSend}>
+      {announce && setAnnounce && <button type="button" className="ann-chip" onClick={() => setAnnounce(false)}><Icon name="megaphone" size={14} /> Announcement <Icon name="x" size={14} /></button>}
+      <button type="button" className="icon-btn plus-btn" onClick={onAttach} aria-label="Share a photo, file or poll"><Icon name="plus" /></button>
       <textarea ref={taRef} rows={1} value={text} maxLength={4000} placeholder={announce ? "Write an announcement" : "Message"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); onSend(); } }} />

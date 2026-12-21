@@ -155,6 +155,12 @@ public/                      icons, app manifest, offline support, security head
 wrangler.jsonc               Cloudflare hosting settings (page routing)
 ```
 
+## Voice chat
+
+Group voice chat works in the browser, with no phone number and no extra service to pay for. It is best for up to about 8 people.
+On some mobile networks a call can't connect without a "TURN" relay server. If that happens a lot, get one (for example from Metered or Twilio) and add
+`VITE_TURN_URL`, `VITE_TURN_USER` and `VITE_TURN_PASS` to `.env.production`, then redeploy.
+
 ## Later
 
 - Native app: the same Supabase backend works for a React Native / Expo app. The website is already installable ("Install Porthio app" on the Me page).

@@ -27,7 +27,7 @@ export default function NewGroup() {
     try {
       const id = await rpc<string>("create_group", { _name: name, _description: desc, _join_mode: mode });
       toast("Group created! Share the invite link.", "ok");
-      nav(`/g/${id}?info=overview`, { replace: true });
+      nav(`/g/${id}?info=members`, { replace: true });
     } catch (err) { toast(errText(err), "err"); setBusy(false); }
   }
 
@@ -55,22 +55,22 @@ export default function NewGroup() {
           <textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={500} placeholder={k.desc} />
         </label>
 
-        <div className="field"><span>Who can join with your invite link?</span>
+        <div className="field"><span>New members</span>
           <div className="stack">
             <button type="button" className={"mode-card" + (mode === "approval" ? " on" : "")} onClick={() => setMode("approval")} aria-pressed={mode === "approval"}>
               <span className="tile t-orange"><Icon name="shield" size={20} /></span>
-              <span className="grow"><strong>Ask me first</strong><small>People send a request and an admin approves. Best for class groups.</small></span>
+              <span className="grow"><strong>Approve new members</strong><small>People who open your link send a request, and an admin approves them. Best for class groups.</small></span>
               <span className="radio-dot" />
             </button>
             <button type="button" className={"mode-card" + (mode === "auto" ? " on" : "")} onClick={() => setMode("auto")} aria-pressed={mode === "auto"}>
               <span className="tile t-green"><Icon name="link" size={20} /></span>
-              <span className="grow"><strong>Let them in straight away</strong><small>Anyone with the link joins at once. Good for open clubs.</small></span>
+              <span className="grow"><strong>Auto-accept members</strong><small>Anyone with your link joins instantly. Good for open clubs and communities.</small></span>
               <span className="radio-dot" />
             </button>
           </div>
         </div>
 
-        <div className="ng-note"><Icon name="info" size={16} /> You'll be the admin. You can add admins, reset the link or pause joining any time.</div>
+        <div className="ng-note"><Icon name="info" size={16} /> You'll be the group admin. You can add more admins, reset the link or pause new joins any time.</div>
         <div className="wizard-bar">
           <button className="btn primary lg grow-btn" disabled={busy || name.trim().length < 2}>{busy ? "Creating..." : "Create group"}</button>
         </div>
