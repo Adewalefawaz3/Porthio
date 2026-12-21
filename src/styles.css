@@ -658,5 +658,4 @@ button.choice-card.on svg { color: var(--primary); }
 .tile svg, .pillar .tile svg { color: #fff !important; }
 .mock-poll i { min-width: 120px; }
 .mock-poll i b { white-space: nowrap; }
-.wave { background: repeating-linear-gradient(90deg, var(--text-2) 0 2px, transparent 2px 5px);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 18' preserveAspectRatio='none'%3E%3Cpath d='M0 9 Q5 2 10 9 T20 9 T30 9 T40 9 T50 9 T60 9 T70 9 T80 9 T90 9 T100 9 V18 H0Z M0 9 Q5 16 10 9 T20 9 T30 9 T40 9 T50 9 T60 9 T70 9 T80 9 T90 9 T100 9 V0 H0Z' fill='black'/%3E%3C/svg%3E") 0 0/100% 100%; }
+.wave { -webkit-mask: none; background: repeating-linear-gradient(90deg, var(--text-2) 0 2px, transparent 2px 6px); height: 14px; border-radius: 0; }
