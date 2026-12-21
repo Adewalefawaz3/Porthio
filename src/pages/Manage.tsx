@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Shell, PageHead } from "../components/Shell";
+import { Empty, Icon, Spinner, Tabs, toast } from "../components/ui";
+import { PAYMENTS_ENABLED, errText, rpc, supabase } from "../lib/supabase";
+import { dateTime, naira, shareOrCopy } from "../lib/util";
+
+type T = "overview" | "tickets" | "people" | "helpers";
+
+export default function Manage() {
+  const { id = "" } = useParams();
+  const [d, setD] = useState<any>(undefined);
+  const [tab, setTab] = useState<T>("overview");
+  const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
+  useEffect(() => { load(); }, [load]);
+  if (d === undefined) return <Shell hideNav><Spinner /></Shell>;
+  if (!d || !d.is_manager) return <Shell><div className="page narrow center"><h2>Not available</h2><p className="muted">Only the organizer and helpers can manage this event.</p><Link className="btn" to="/events">Events</Link></div></Shell>;
+  const org = d.is_organizer;
+  const items: { id: T; label: string }[] = org
+    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "helpers", label: "Helpers" }]
+    : [{ id: "people", label: "Attendees" }];
+  const current = org ? tab : "people";
+  return (
+    <Shell hideNav>
+      <PageHead title={d.event.title} back="/events?tab=mine" action={<Link to={`/scan/${id}`} className="btn primary sm"><Icon name="scan" size={18} /> Scan</Link>} />
+      <div className="page">
+        <Tabs value={current} onChange={setTab} items={items} />
+        {current === "overview" && <Overview d={d} reload={load} />}
+        {current === "tickets" && <TicketTypes id={id} reload={load} />}
+        {current === "people" && <People id={id} />}
+        {current === "helpers" && <Helpers id={id} />}
+      </div>
+    </Shell>
+  );
+}
+
+function Overview({ d, reload }: { d: any; reload: () => void }) {
+  const e = d.event;
+  const [sales, setSales] = useState<any[] | null>(null);
+  useEffect(() => { rpc<any[]>("event_sales", { _event: e.id }).then(setSales).catch(() => setSales([])); }, [e.id]);
+  async function setStatus(status: string) {
+    const msg = status === "published" ? "Publish this event? People can see it and get tickets." : status === "cancelled" ? "Cancel this event? Ticket holders will see it as cancelled. Refunds are handled by you." : "Move back to draft? The page will be hidden.";
+    if (!confirm(msg)) return;
+    const { error } = await supabase.from("events").update({ status }).eq("id", e.id);
+    if (error) return toast(errText(error), "err");
+    toast("Updated", "ok"); reload();
+  }
+  const gross = (sales || []).reduce((n, s) => n + Number(s.gross_kobo), 0);
+  const fee = (sales || []).reduce((n, s) => n + Number(s.fee_kobo), 0);
+  const link = `${window.location.origin}/e/${e.id}`;
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <div className="row between"><strong>Status</strong><span className={"pill " + (e.status === "published" ? "accent" : "")}>{e.status}</span></div>
+        <small className="muted">{dateTime(e.starts_at)} · {e.venue}</small>
+        <div className="row gap wrap">
+          {e.status !== "published" && e.status !== "cancelled" && <button className="btn primary sm" onClick={() => setStatus("published")}>Publish</button>}
+          {e.status === "published" && <button className="btn sm" onClick={() => setStatus("draft")}>Unpublish</button>}
+          {e.status !== "cancelled" && <button className="btn sm danger" onClick={() => setStatus("cancelled")}>Cancel event</button>}
+          <Link className="btn sm" to={`/e/${e.id}/edit`}>Edit details</Link>
+          <Link className="btn sm" to={`/e/${e.id}`}>View page</Link>
+          <button className="btn sm" onClick={() => shareOrCopy(e.title, link).then((r) => r === "copied" && toast("Link copied"))}><Icon name="share" size={16} /> Share link</button>
+        </div>
+      </div>
+      <div className="card">
+        <h3>Sales</h3>
+        {!sales ? <Spinner /> : (
+          <table className="table">
+            <thead><tr><th>Ticket</th><th>Issued</th><th>In</th><th>Paid</th></tr></thead>
+            <tbody>{sales.map((s) => <tr key={s.type_id}><td>{s.name}<br /><small className="muted">{naira(s.price_kobo)}</small></td><td>{s.issued}/{s.quantity}</td><td>{s.checked_in}</td><td>{Number(s.gross_kobo) ? naira(Number(s.gross_kobo)) : "–"}</td></tr>)}</tbody>
+          </table>
+        )}
+        {gross > 0 && (
+          <div className="money">
+            <div className="row between"><span>Ticket sales</span><strong>{naira(gross)}</strong></div>
+            <div className="row between"><span>Porthio fee (5%)</span><span>-{naira(fee)}</span></div>
+            <div className="row between"><span>Your payout</span><strong>{naira(gross - fee)}</strong></div>
+            <small className="muted">Paystack's own charges are separate. Payouts are sent to you after the event.</small>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TicketTypes({ id, reload }: { id: string; reload: () => void }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [nw, setNw] = useState({ name: "", price: "0", quantity: "50" });
+  const load = useCallback(async () => { const { data } = await supabase.from("ticket_types").select("*").eq("event_id", id).order("position"); setRows(data || []); }, [id]);
+  useEffect(() => { load(); }, [load]);
+  async function update(t: any, patch: any) {
+    const { error } = await supabase.from("ticket_types").update(patch).eq("id", t.id);
+    if (error) return toast(errText(error), "err");
+    load(); reload();
+  }
+  async function remove(t: any) {
+    if (!confirm(`Delete "${t.name}"?`)) return;
+    const { error } = await supabase.from("ticket_types").delete().eq("id", t.id);
+    if (error) return toast(/foreign key/i.test(error.message) ? "People already have this ticket. Lower the quantity instead." : errText(error), "err");
+    load(); reload();
+  }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    const price = Math.round(Number(nw.price || 0) * 100);
+    if (price > 0 && price < 10000) return toast("Paid tickets must be at least ₦100", "err");
+    const { error } = await supabase.from("ticket_types").insert({ event_id: id, name: nw.name.trim(), price_kobo: price, quantity: Math.max(1, Number(nw.quantity)), position: (rows?.length || 0) });
+    if (error) return toast(errText(error), "err");
+    setNw({ name: "", price: "0", quantity: "50" }); load(); reload();
+  }
+  if (!rows) return <Spinner />;
+  return (
+    <div className="stack">
+      {rows.map((t) => (
+        <div className="card ticket-edit" key={t.id}>
+          <input defaultValue={t.name} maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && update(t, { name: e.target.value.trim() })} aria-label="Ticket name" />
+          <label className="mini"><span>Price ₦</span><input type="number" min={0} defaultValue={t.price_kobo / 100} disabled={!PAYMENTS_ENABLED && t.price_kobo === 0}
+            onBlur={(e) => { const k = Math.round(Number(e.target.value) * 100); if (k !== t.price_kobo) update(t, { price_kobo: k }); }} /></label>
+          <label className="mini"><span>How many</span><input type="number" min={1} defaultValue={t.quantity} onBlur={(e) => Number(e.target.value) !== t.quantity && update(t, { quantity: Math.max(1, Number(e.target.value)) })} /></label>
+          <button className="icon-btn" aria-label="Delete ticket type" onClick={() => remove(t)}><Icon name="trash" size={18} /></button>
+        </div>
+      ))}
+      <form className="card stack" onSubmit={add}>
+        <strong>Add ticket type</strong>
+        <div className="ticket-edit">
+          <input value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} placeholder="e.g. VIP" maxLength={60} required />
+          <label className="mini"><span>Price ₦</span><input type="number" min={0} step={50} value={nw.price} disabled={!PAYMENTS_ENABLED} onChange={(e) => setNw({ ...nw, price: e.target.value })} /></label>
+          <label className="mini"><span>How many</span><input type="number" min={1} value={nw.quantity} onChange={(e) => setNw({ ...nw, quantity: e.target.value })} /></label>
+        </div>
+        {!PAYMENTS_ENABLED && <small className="muted">Paid tickets are switched off until payments are set up.</small>}
+        <button className="btn primary">Add</button>
+      </form>
+    </div>
+  );
+}
+
+function People({ id }: { id: string }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => { rpc<any[]>("event_attendees", { _event: id }).then(setRows).catch((e) => { toast(errText(e), "err"); setRows([]); }); }, [id]);
+  function csv() {
+    const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = ["Name,Ticket,Code,Status,Checked in", ...(rows || []).map((r) => [r.display_name, r.type_name, r.code, r.status, r.checked_in_at ? new Date(r.checked_in_at).toLocaleString() : ""].map(esc).join(","))];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = "attendees.csv"; a.click();
+  }
+  if (!rows) return <Spinner />;
+  const list = rows.filter((r) => (r.display_name + r.code).toLowerCase().includes(q.toLowerCase()));
+  const inCount = rows.filter((r) => r.checked_in_at).length;
+  return (
+    <div className="stack">
+      <div className="row between"><strong>{rows.length} tickets · {inCount} checked in</strong>{rows.length > 0 && <button className="btn sm" onClick={csv}>Download CSV</button>}</div>
+      <input className="search" placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} />
+      {list.length === 0 ? <Empty title="No attendees yet" /> : (
+        <ul className="list">{list.map((r) => (
+          <li key={r.ticket_id} className="list-row static">
+            <span className="grow"><strong>{r.display_name}</strong><small className="muted">{r.type_name} · {r.code}</small></span>
+            {r.checked_in_at ? <span className="pill accent">In</span> : r.status !== "valid" ? <span className="pill warn">{r.status}</span> : <span className="pill">Not in</span>}
+          </li>
+        ))}</ul>
+      )}
+    </div>
+  );
+}
+
+function Helpers({ id }: { id: string }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [email, setEmail] = useState("");
+  const load = useCallback(() => rpc<any[]>("event_staff_list", { _event: id }).then(setRows).catch(() => setRows([])), [id]);
+  useEffect(() => { load(); }, [load]);
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    try { const nm = await rpc<string>("add_event_staff", { _event: id, _email: email }); toast(`${nm} can now scan tickets`, "ok"); setEmail(""); load(); }
+    catch (err) { toast(errText(err), "err"); }
+  }
+  return (
+    <div className="stack">
+      <p className="muted">Helpers can scan tickets at the door and see the attendee list. They can't change the event or see money.</p>
+      <form className="row gap" onSubmit={add}>
+        <input className="grow" type="email" placeholder="Helper's Porthio email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <button className="btn primary">Add</button>
+      </form>
+      {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="No helpers yet" /> : (
+        <ul className="list">{rows.map((r) => (
+          <li key={r.user_id} className="list-row static"><span className="grow">{r.display_name}</span>
+            <button className="link" onClick={async () => { await rpc("remove_event_staff", { _event: id, _user: r.user_id }).catch((e) => toast(errText(e), "err")); load(); }}>Remove</button></li>
+        ))}</ul>
+      )}
+    </div>
+  );
+}

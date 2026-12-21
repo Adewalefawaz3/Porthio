@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Icon, ReportSheet, toast } from "../ui";
+import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
+import { avatarColor, fileSize, mmss, safeName, timeOnly, dayLabel, uid } from "../../lib/util";
+import type { Ctx, Msg } from "./types";
+
+type Pending = { client_id: string; kind: Msg["kind"]; body?: string; blob?: Blob; name?: string; mime?: string; duration?: number; failed?: string };
+const PAGE = 50;
+const MAX_FILE = 10 * 1024 * 1024;
+
+export default function Chat({ ctx }: { ctx: Ctx }) {
+  const { group, me, isAdmin, members, reloadMembers } = ctx;
+  const gid = group.id;
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [more, setMore] = useState(true);
+  const [live, setLive] = useState(false);
+  const [text, setText] = useState("");
+  const [announce, setAnnounce] = useState(false);
+  const [sel, setSel] = useState<Msg | null>(null);
+  const [report, setReport] = useState<{ type: "message"; id: string } | null>(null);
+  const [reads, setReads] = useState<Record<number, number>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const seenAnn = useRef(new Set<number>());
+
+  const canPost = group.posting === "everyone" || isAdmin;
+  const add = useCallback((items: Msg[]) => {
+    setMsgs((cur) => {
+      const map = new Map(cur.map((m) => [m.id, m]));
+      items.forEach((m) => map.set(m.id, m));
+      return [...map.values()].sort((a, b) => a.id - b.id);
+    });
+    const ids = new Set(items.map((m) => m.client_id));
+    setPending((p) => p.filter((x) => !ids.has(x.client_id)));
+    if (items.some((m) => !members.has(m.user_id))) reloadMembers();
+  }, [members, reloadMembers]);
+
+  const loadLatest = useCallback(async () => {
+    const { data, error } = await supabase.from("messages").select("*").eq("group_id", gid).order("id", { ascending: false }).limit(PAGE);
+    if (error) return toast(errText(error), "err");
+    add((data as Msg[]).reverse());
+    setMore((data || []).length === PAGE);
+    setLoaded(true);
+  }, [gid, add]);
+
+  useEffect(() => {
+    setMsgs([]); setLoaded(false);
+    loadLatest();
+    let first = true;
+    const ch = supabase.channel(`g:${gid}:msgs`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `group_id=eq.${gid}` }, (p) => {
+        if (p.new && (p.new as Msg).id) add([p.new as Msg]);
+      })
+      .subscribe((s) => {
+        setLive(s === "SUBSCRIBED");
+        if (s === "SUBSCRIBED") { if (!first) loadLatest(); first = false; }
+      });
+    return () => { supabase.removeChannel(ch); };
+  }, [gid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // mark as read + announcement receipts
+  const newest = msgs.length ? msgs[msgs.length - 1].id : 0;
+  useEffect(() => {
+    if (!newest || document.hidden) return;
+    const t = setTimeout(() => { rpc("mark_read", { _group: gid, _last_id: newest }).catch(() => {}); }, 600);
+    const ann = msgs.filter((m) => m.kind === "announcement" && m.user_id !== me && !m.deleted_at && !seenAnn.current.has(m.id)).map((m) => m.id);
+    if (ann.length) { ann.forEach((i) => seenAnn.current.add(i)); rpc("mark_announcements_read", { _ids: ann }).catch(() => ann.forEach((i) => seenAnn.current.delete(i))); }
+    return () => clearTimeout(t);
+  }, [newest, gid, me, msgs]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    rpc<{ message_id: number; reads: number }[]>("announcement_read_counts", { _group: gid })
+      .then((r) => setReads(Object.fromEntries(r.map((x) => [x.message_id, x.reads])))).catch(() => {});
+  }, [isAdmin, gid, newest]);
+
+  // keep scrolled to bottom when new messages arrive
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [msgs.length, pending.length, loaded]);
+  function onScroll() {
+    const el = listRef.current;
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  }
+
+  async function loadEarlier() {
+    if (!msgs.length) return;
+    const el = listRef.current; const h = el?.scrollHeight || 0;
+    const { data } = await supabase.from("messages").select("*").eq("group_id", gid).lt("id", msgs[0].id).order("id", { ascending: false }).limit(PAGE);
+    stick.current = false;
+    add(((data || []) as Msg[]).reverse());
+    setMore((data || []).length === PAGE);
+    requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - h; });
+  }
+
+  async function deliver(p: Pending) {
+    setPending((x) => x.map((i) => (i.client_id === p.client_id ? { ...i, failed: undefined } : i)));
+    let path: string | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (p.blob && !path) {
+          const target = `${gid}/${p.client_id}/${safeName(p.name || "file")}`;
+          const { error } = await supabase.storage.from("group-files").upload(target, p.blob, { contentType: p.mime, upsert: false });
+          if (error && !/exists/i.test(error.message)) throw new Error(/mime|type/i.test(error.message) ? "That file type is not allowed" : error.message);
+          path = target;
+        }
+        const m = await rpc<Msg>("send_message", {
+          _group: gid, _client_id: p.client_id, _kind: p.kind, _body: p.body ?? null, _file_path: path,
+          _file_name: p.name ?? null, _file_mime: p.mime ?? null, _file_size: p.blob?.size ?? null, _duration_ms: p.duration ?? null,
+        }, p.blob ? 30000 : 15000);
+        stick.current = true;
+        add([m]);
+        return;
+      } catch (e) {
+        const msg = errText(e);
+        const retryable = /connection|fetch|network/i.test(msg);
+        if (!retryable || attempt === 2) { setPending((x) => x.map((i) => (i.client_id === p.client_id ? { ...i, failed: msg } : i))); return; }
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      }
+    }
+  }
+  function queue(p: Pending) { stick.current = true; setPending((x) => [...x, p]); deliver(p); }
+
+  function sendText(e?: React.FormEvent) {
+    e?.preventDefault();
+    const body = text.trim();
+    if (!body) return;
+    setText("");
+    queue({ client_id: uid(), kind: announce ? "announcement" : "text", body });
+    setAnnounce(false);
+  }
+  function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > MAX_FILE) return toast("Files can be up to 10 MB", "err");
+    queue({ client_id: uid(), kind: "file", blob: f, name: f.name, mime: f.type || "application/octet-stream" });
+  }
+
+  async function act(kind: "copy" | "pin" | "delete" | "report") {
+    const m = sel; setSel(null);
+    if (!m) return;
+    try {
+      if (kind === "copy") { await navigator.clipboard?.writeText(m.body || ""); toast("Copied"); }
+      if (kind === "pin") { await rpc("pin_message", { _id: m.id, _pinned: !m.pinned_at }); add([{ ...m, pinned_at: m.pinned_at ? null : new Date().toISOString() }]); }
+      if (kind === "delete") { if (!confirm("Delete this message for everyone?")) return; await rpc("delete_message", { _id: m.id }); add([{ ...m, deleted_at: new Date().toISOString(), body: null, file_path: null }]); }
+      if (kind === "report") setReport({ type: "message", id: String(m.id) });
+    } catch (e) { toast(errText(e), "err"); }
+  }
+
+  const pinned = useMemo(() => msgs.filter((m) => m.pinned_at && !m.deleted_at).sort((a, b) => (b.pinned_at! > a.pinned_at! ? 1 : -1))[0], [msgs]);
+  const name = (u: string) => members.get(u)?.display_name || "Member";
+
+  let lastDay = "";
+  return (
+    <div className="chat">
+      {pinned && (
+        <button className="pinned" onClick={() => document.getElementById("m" + pinned.id)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          <Icon name="pin" size={16} /><span className="ellipsis"><strong>{pinned.kind === "announcement" ? "Announcement" : "Pinned"}:</strong> {pinned.body || pinned.file_name}</span>
+        </button>
+      )}
+      {!live && loaded && <div className="banner">Reconnecting... new messages will appear when you are back online.</div>}
+      {group.posting === "admins" && <div className="banner">Only admins can post right now.</div>}
+      {group.slow_mode_s > 0 && !isAdmin && <div className="banner">Slow mode: one message every {group.slow_mode_s}s.</div>}
+
+      <div className="msgs" ref={listRef} onScroll={onScroll}>
+        {more && loaded && msgs.length >= PAGE && <button className="btn sm ghost center-btn" onClick={loadEarlier}>Load earlier messages</button>}
+        {loaded && msgs.length === 0 && pending.length === 0 && <div className="empty small"><strong>No messages yet</strong><p>Say hello, or share the invite link from Group info.</p></div>}
+        {msgs.map((m) => {
+          const day = dayLabel(m.created_at);
+          const sep = day !== lastDay ? <div className="day-sep" key={"d" + m.id}><span>{day}</span></div> : null;
+          lastDay = day;
+          const mine = m.user_id === me;
+          return (
+            <div key={m.id} id={"m" + m.id}>
+              {sep}
+              <div className={`bubble ${mine ? "mine" : ""} ${m.kind === "announcement" ? "ann" : ""} ${sel?.id === m.id ? "sel" : ""}`}
+                onClick={() => !m.deleted_at && setSel(sel?.id === m.id ? null : m)}>
+                {m.kind === "announcement" && <div className="ann-label"><Icon name="megaphone" size={14} /> Announcement</div>}
+                {!mine && <div className="who" style={{ color: avatarColor(m.user_id) }}>{name(m.user_id)}</div>}
+                {m.deleted_at ? <em className="muted">Message deleted</em> : <Body m={m} />}
+                <div className="meta">
+                  {m.pinned_at && m.kind !== "announcement" && <Icon name="pin" size={12} />}
+                  {isAdmin && m.kind === "announcement" && !m.deleted_at && <span>Seen by {reads[m.id] ?? 0} of {Math.max(members.size - 1, 0)} · </span>}
+                  {timeOnly(m.created_at)}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {pending.map((p) => (
+          <div key={p.client_id} className={`bubble mine pending ${p.failed ? "failed" : ""}`}>
+            {p.kind === "voice" ? <span>Voice note ({mmss(p.duration)})</span> : p.kind === "file" ? <span><Icon name="file" size={16} /> {p.name}</span> : <div className="text">{p.body}</div>}
+            <div className="meta">{p.failed ? <>
+              <span className="err-text">Not sent: {p.failed}</span>
+              <button className="link" onClick={(e) => { e.stopPropagation(); deliver(p); }}>Try again</button>
+              <button className="link" onClick={(e) => { e.stopPropagation(); setPending((x) => x.filter((i) => i.client_id !== p.client_id)); }}>Delete</button>
+            </> : "Sending..."}</div>
+          </div>
+        ))}
+      </div>
+
+      {sel && (
+        <div className="actionbar">
+          {sel.body && <button onClick={() => act("copy")}><Icon name="copy" size={18} />Copy</button>}
+          {isAdmin && <button onClick={() => act("pin")}><Icon name="pin" size={18} />{sel.pinned_at ? "Unpin" : "Pin"}</button>}
+          {(sel.user_id === me || isAdmin) && <button onClick={() => act("delete")}><Icon name="trash" size={18} />Delete</button>}
+          {sel.user_id !== me && <button onClick={() => act("report")}><Icon name="flag" size={18} />Report</button>}
+          <button onClick={() => setSel(null)}><Icon name="x" size={18} />Close</button>
+        </div>
+      )}
+
+      {canPost ? (
+        <Composer text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={isAdmin ? setAnnounce : undefined}
+          onAttach={() => fileRef.current?.click()}
+          onVoice={(blob, mime, ms) => queue({ client_id: uid(), kind: "voice", blob, mime, duration: ms, name: "voice." + (mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm") })} />
+      ) : (
+        <div className="composer locked">Only admins can post in this group right now.</div>
+      )}
+      <input ref={fileRef} type="file" hidden onChange={pickFile}
+        accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" />
+      <ReportSheet target={report} onClose={() => setReport(null)} />
+    </div>
+  );
+}
+
+function Body({ m }: { m: Msg }) {
+  if (m.kind === "voice" && m.file_path) return <Voice path={m.file_path} ms={m.duration_ms || 0} />;
+  if (m.kind === "file" && m.file_path) return <FileChip m={m} />;
+  return <div className="text">{linkify(m.body || "")}</div>;
+}
+
+function linkify(t: string) {
+  return t.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()}>{part}</a> : part);
+}
+
+export function FileChip({ m }: { m: Pick<Msg, "file_path" | "file_name" | "file_mime" | "file_size"> }) {
+  const [img, setImg] = useState<string | null>(null);
+  const isImg = (m.file_mime || "").startsWith("image/");
+  useEffect(() => { if (isImg && m.file_path) signedUrl(m.file_path).then(setImg).catch(() => {}); }, [isImg, m.file_path]);
+  async function open(e: React.MouseEvent) {
+    e.stopPropagation();
+    try { window.open(await signedUrl(m.file_path!), "_blank", "noopener"); } catch (err) { toast(errText(err), "err"); }
+  }
+  if (isImg) return img ? <img className="msg-img" src={img} alt={m.file_name || "Image"} onClick={open} loading="lazy" /> : <div className="msg-img ph" />;
+  return (
+    <button className="file-chip" onClick={open}>
+      <span className="ext">{(m.file_name?.split(".").pop() || "FILE").slice(0, 4).toUpperCase()}</span>
+      <span className="grow ellipsis">{m.file_name}<small>{fileSize(m.file_size)}</small></span>
+    </button>
+  );
+}
+
+function Voice({ path, ms }: { path: string; ms: number }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [on, setOn] = useState(false);
+  const [pct, setPct] = useState(0);
+  async function toggle(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!audio.current) {
+      try {
+        const a = new Audio(await signedUrl(path));
+        a.ontimeupdate = () => setPct(a.duration ? (a.currentTime / a.duration) * 100 : 0);
+        a.onended = () => { setOn(false); setPct(0); };
+        a.onpause = () => setOn(false);
+        a.onplay = () => setOn(true);
+        audio.current = a;
+      } catch (err) { return toast(errText(err), "err"); }
+    }
+    const a = audio.current;
+    if (a.paused) a.play().catch(() => toast("Couldn't play this voice note", "err")); else a.pause();
+  }
+  useEffect(() => () => audio.current?.pause(), []);
+  return (
+    <div className="voice">
+      <button className="play" onClick={toggle} aria-label={on ? "Pause" : "Play"}><Icon name={on ? "pause" : "play"} size={18} /></button>
+      <div className="vbar"><i style={{ width: pct + "%" }} /></div>
+      <small>{mmss(ms)}</small>
+    </div>
+  );
+}
+
+function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVoice }: {
+  text: string; setText: (s: string) => void; onSend: (e?: React.FormEvent) => void; announce: boolean;
+  setAnnounce?: (b: boolean) => void; onAttach: () => void; onVoice: (b: Blob, mime: string, ms: number) => void;
+}) {
+  const [rec, setRec] = useState<{ mr: MediaRecorder; start: number; cancel: boolean } | null>(null);
+  const [secs, setSecs] = useState(0);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const ta = taRef.current;
+    if (ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 120) + "px"; }
+  }, [text]);
+  useEffect(() => {
+    if (!rec) return;
+    const t = setInterval(() => {
+      const s = (Date.now() - rec.start) / 1000;
+      setSecs(s);
+      if (s >= 60) stop(true);
+    }, 250);
+    return () => clearInterval(t);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function startRec() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return toast("This browser can't record voice notes", "err");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined);
+      const chunks: Blob[] = [];
+      const state = { mr, start: Date.now(), cancel: false };
+      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (state.cancel || !chunks.length) return;
+        const type = (mr.mimeType || mime || "audio/webm").split(";")[0];
+        onVoice(new Blob(chunks, { type }), type, Math.min(Date.now() - state.start, 60000));
+      };
+      mr.start();
+      setRec(state); setSecs(0);
+    } catch { toast("Allow the microphone to record a voice note", "err"); }
+  }
+  function stop(send: boolean) {
+    if (!rec) return;
+    rec.cancel = !send;
+    rec.mr.stop();
+    setRec(null);
+  }
+
+  if (rec) return (
+    <div className="composer rec">
+      <span className="dot" /><span>{mmss(secs * 1000)}</span><span className="grow muted">Recording (max 60s)</span>
+      <button className="btn sm" onClick={() => stop(false)}>Cancel</button>
+      <button className="btn sm primary" onClick={() => stop(true)}>Send</button>
+    </div>
+  );
+  return (
+    <form className="composer" onSubmit={onSend}>
+      {setAnnounce && (
+        <button type="button" className={"icon-btn" + (announce ? " on" : "")} onClick={() => setAnnounce(!announce)}
+          aria-pressed={announce} title="Post as a pinned announcement" aria-label="Announcement"><Icon name="megaphone" /></button>
+      )}
+      <button type="button" className="icon-btn" onClick={onAttach} aria-label="Attach a file"><Icon name="clip" /></button>
+      <textarea ref={taRef} rows={1} value={text} maxLength={4000} placeholder={announce ? "Write an announcement" : "Message"}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); onSend(); } }} />
+      {text.trim()
+        ? <button className="icon-btn send" aria-label="Send"><Icon name="send" /></button>
+        : <button type="button" className="icon-btn send" onClick={startRec} aria-label="Record a voice note"><Icon name="mic" /></button>}
+    </form>
+  );
+}

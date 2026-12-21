@@ -1,0 +1,15 @@
+# Porthio: notes for Claude Code
+
+Porthio is a browser-first campus group chat + event tickets app.
+- Frontend: Vite + React + TypeScript (static SPA). `npm run build` outputs `dist/`.
+- Backend: Supabase. The whole database is `supabase/schema.sql` (run ONCE on a fresh project).
+- Paystack edge functions are in `supabase/functions/` (deploy with `--no-verify-jwt`).
+- Hosting: Cloudflare Pages (`public/_redirects` gives SPA routing).
+- README.md is the human setup guide. Follow it for any setup or deploy task.
+
+Rules
+- Never write secret keys (service_role, Paystack secret, DB password) into files, commits or chat. The owner enters them himself.
+- Only the Supabase URL and anon/publishable key go into VITE_ env vars.
+- Ask before anything that costs money, deletes data, or changes a live project's database.
+- schema.sql is for a NEW project only. For changes to a live database, write a new file in `supabase/migrations/` instead of editing schema.sql.
+- Keep the white/orange design tokens in `src/styles.css` (primary #F26A2C).

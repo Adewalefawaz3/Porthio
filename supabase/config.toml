@@ -1,0 +1,10 @@
+# Only used if you deploy with the Supabase CLI. Payment functions check
+# the caller themselves, so the gateway JWT check is turned off.
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false
+
+[functions.paystack-webhook]
+verify_jwt = false

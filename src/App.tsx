@@ -1,0 +1,60 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./lib/auth";
+import { RequireAuth, Shell } from "./components/Shell";
+import { Spinner, Toaster } from "./components/ui";
+import Landing from "./pages/Landing";
+import Auth from "./pages/Auth";
+import Chats from "./pages/Chats";
+
+const Reset = lazy(() => import("./pages/Reset"));
+const NewGroup = lazy(() => import("./pages/NewGroup"));
+const JoinCode = lazy(() => import("./pages/Join").then((m) => ({ default: m.JoinCode })));
+const JoinPreview = lazy(() => import("./pages/Join").then((m) => ({ default: m.JoinPreview })));
+const Group = lazy(() => import("./pages/Group"));
+const Events = lazy(() => import("./pages/Events"));
+const EventForm = lazy(() => import("./pages/EventForm"));
+const EventPage = lazy(() => import("./pages/EventPage"));
+const Manage = lazy(() => import("./pages/Manage"));
+const Scan = lazy(() => import("./pages/Scan"));
+const Tickets = lazy(() => import("./pages/Tickets"));
+const TicketView = lazy(() => import("./pages/Tickets").then((m) => ({ default: m.TicketView })));
+const PayReturn = lazy(() => import("./pages/PayReturn"));
+const Me = lazy(() => import("./pages/Me"));
+const Admin = lazy(() => import("./pages/Admin"));
+
+const P = ({ children }: { children: React.ReactNode }) => <RequireAuth>{children}</RequireAuth>;
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Suspense fallback={<Spinner />}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/reset" element={<Reset />} />
+            <Route path="/j/:code" element={<JoinPreview />} />
+            <Route path="/events" element={<Events />} />
+            <Route path="/e/:id" element={<EventPage />} />
+            <Route path="/chats" element={<P><Chats /></P>} />
+            <Route path="/chats/new" element={<P><NewGroup /></P>} />
+            <Route path="/join" element={<P><JoinCode /></P>} />
+            <Route path="/g/:id" element={<P><Group /></P>} />
+            <Route path="/events/new" element={<P><EventForm /></P>} />
+            <Route path="/e/:id/edit" element={<P><EventForm /></P>} />
+            <Route path="/e/:id/manage" element={<P><Manage /></P>} />
+            <Route path="/scan/:id" element={<P><Scan /></P>} />
+            <Route path="/tickets" element={<P><Tickets /></P>} />
+            <Route path="/tickets/:id" element={<P><TicketView /></P>} />
+            <Route path="/pay/return" element={<P><PayReturn /></P>} />
+            <Route path="/me" element={<P><Me /></P>} />
+            <Route path="/admin" element={<P><Admin /></P>} />
+            <Route path="*" element={<Shell><div className="page narrow center stack"><h2>Page not found</h2><Link className="btn primary" to="/">Go home</Link></div></Shell>} />
+          </Routes>
+        </Suspense>
+        <Toaster />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

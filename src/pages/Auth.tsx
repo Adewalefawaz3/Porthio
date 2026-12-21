@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { GOOGLE_ENABLED, errText, isSharedDevice, setSharedDevice, supabase } from "../lib/supabase";
+import { useAuth } from "../lib/auth";
+import { Logo, toast } from "../components/ui";
+
+export default function Auth() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const { session } = useAuth();
+  const next = safeNext(params.get("next"));
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(params.get("mode") === "signup" ? "signup" : "signin");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [school, setSchool] = useState("");
+  const [shared, setShared] = useState(isSharedDevice());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => setNotice(""), [mode]);
+  if (session) return <Navigate to={next} replace />;
+
+  async function google() {
+    setSharedDevice(false);
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + next } });
+    if (error) toast(errText(error), "err");
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const em = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(em)) return toast("Enter a valid email address", "err");
+    setBusy(true);
+    try {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(em, { redirectTo: window.location.origin + "/reset" });
+        if (error) throw error;
+        setNotice("If that email has an account, a reset link is on its way. Check your inbox and spam folder.");
+        return;
+      }
+      if (password.length < 8) throw new Error("Use a password of at least 8 characters");
+      setSharedDevice(shared);
+      if (mode === "signup") {
+        if (name.trim().length < 2) throw new Error("Enter your name");
+        const { data, error } = await supabase.auth.signUp({
+          email: em, password,
+          options: { data: { display_name: name.trim(), school: school.trim() || undefined }, emailRedirectTo: window.location.origin + next },
+        });
+        if (error) throw error;
+        if (!data.session) { setNotice("Almost done. We sent a confirmation link to " + em + ". Open it, then sign in."); setMode("signin"); return; }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: em, password });
+        if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong email or password" : error.message);
+      }
+      nav(next, { replace: true });
+    } catch (err) {
+      toast(errText(err), "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-brand"><Logo size={44} /><h1>Porthio</h1></div>
+        <p className="muted center">{mode === "signup" ? "Create your free account. No phone number needed." : mode === "forgot" ? "Reset your password" : "Welcome back"}</p>
+        {notice && <div className="notice">{notice}</div>}
+
+        {GOOGLE_ENABLED && mode !== "forgot" && !shared && (
+          <>
+            <button className="btn block google" onClick={google} type="button">
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+              Continue with Google
+            </button>
+            <div className="or"><span>or</span></div>
+          </>
+        )}
+
+        <form onSubmit={submit} className="stack">
+          {mode === "signup" && (
+            <label className="field"><span>Your name</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} required />
+            </label>
+          )}
+          <label className="field"><span>Email</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          </label>
+          {mode !== "forgot" && (
+            <label className="field"><span>Password</span>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required
+                autoComplete={shared ? "off" : mode === "signup" ? "new-password" : "current-password"} />
+            </label>
+          )}
+          {mode === "signup" && (
+            <label className="field"><span>School (optional)</span>
+              <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. University of Ilorin" maxLength={80} />
+            </label>
+          )}
+          {mode !== "forgot" && (
+            <label className="check">
+              <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+              <span><strong>I'm on a shared or public computer</strong><br /><small className="muted">You will be signed out when you close the tab or after 20 idle minutes.</small></span>
+            </label>
+          )}
+          <button className="btn primary block lg" disabled={busy}>
+            {busy ? "Please wait..." : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}
+          </button>
+        </form>
+
+        <div className="auth-links">
+          {mode === "signin" && <>
+            <button className="link" onClick={() => setMode("forgot")}>Forgot password?</button>
+            <button className="link" onClick={() => setMode("signup")}>New here? Create an account</button>
+          </>}
+          {mode !== "signin" && <button className="link" onClick={() => setMode("signin")}>I already have an account</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function safeNext(n: string | null) {
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/chats";
+}

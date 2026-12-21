@@ -1,0 +1,25 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import { CONFIGURED } from "./lib/supabase";
+import { applyTheme } from "./lib/theme";
+import "./styles.css";
+
+applyTheme();
+
+function Setup() {
+  return (
+    <div className="page narrow stack" style={{ paddingTop: 48 }}>
+      <h1>Porthio is almost ready</h1>
+      <p>This site was built without its Supabase settings. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to your hosting's environment variables, then redeploy. See README.md, step 3.</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>{CONFIGURED ? <App /> : <Setup />}</React.StrictMode>
+);
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}

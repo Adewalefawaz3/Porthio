@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Shell, PageHead } from "../components/Shell";
+import { Empty, ErrorBox, Icon, Spinner, Tabs } from "../components/ui";
+import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
+import { useAuth } from "../lib/auth";
+import { dateTime, naira } from "../lib/util";
+
+type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string };
+
+export function EventCard({ e }: { e: Ev }) {
+  const img = posterUrl(e.poster_path);
+  const price = e.min_price == null ? "" : e.has_free ? "Free" : "From " + naira(e.min_price);
+  return (
+    <Link to={`/e/${e.id}`} className="event-card">
+      <div className="poster">{img ? <img src={img} alt="" loading="lazy" /> : <span>{e.title.slice(0, 1)}</span>}</div>
+      <div className="ev-body">
+        <small className="accent-text">{dateTime(e.starts_at)}</small>
+        <strong>{e.title}</strong>
+        <small className="muted ellipsis">{[e.venue, e.school].filter(Boolean).join(" · ")}</small>
+        <div className="row gap-xs">
+          {price && <span className="pill">{price}</span>}
+          {e.sold_out && <span className="pill warn">Sold out</span>}
+          {e.status && e.status !== "published" && <span className="pill">{e.status}</span>}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export default function Events() {
+  const { session } = useAuth();
+  const [tab, setTab] = useState<"discover" | "saved" | "mine">("discover");
+  const [q, setQ] = useState("");
+  const [school, setSchool] = useState("");
+  const [price, setPrice] = useState("all");
+  const [rows, setRows] = useState<Ev[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setRows(null); setError("");
+    const t = setTimeout(async () => {
+      try {
+        if (tab === "discover") setRows(await rpc<Ev[]>("discover_events", { _q: q.trim() || null, _school: school.trim() || null, _price: price }));
+        else if (tab === "saved") {
+          const { data, error } = await supabase.from("event_saves").select("events(id,title,starts_at,venue,school,poster_path,status)").order("created_at", { ascending: false });
+          if (error) throw error;
+          setRows((data || []).map((r: any) => r.events).filter(Boolean));
+        } else setRows(await rpc<Ev[]>("my_managed_events"));
+      } catch (e) { setError(errText(e)); }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [tab, q, school, price]);
+
+  return (
+    <Shell>
+      <PageHead title="Events" action={session && <Link to="/events/new" className="btn primary sm"><Icon name="plus" size={18} /> Create</Link>} />
+      <div className="page">
+        {session && <Tabs value={tab} onChange={setTab} items={[{ id: "discover", label: "Discover" }, { id: "saved", label: "Saved" }, { id: "mine", label: "My events" }]} />}
+        {tab === "discover" && (
+          <div className="filters">
+            <input className="search" placeholder="Search events or venues" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="row gap">
+              <input className="grow" placeholder="School (optional)" value={school} onChange={(e) => setSchool(e.target.value)} />
+              <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Price">
+                <option value="all">All</option><option value="free">Free</option><option value="paid">Paid</option>
+              </select>
+            </div>
+          </div>
+        )}
+        {error && <ErrorBox error={error} />}
+        {!rows && !error && <Spinner />}
+        {rows && rows.length === 0 && (
+          tab === "mine" ? <Empty title="No events yet" text="Create an event, add free or paid tickets and share the link." action={<Link className="btn primary" to="/events/new">Create event</Link>} />
+          : tab === "saved" ? <Empty title="Nothing saved" text="Tap Save on an event to keep it here." />
+          : <Empty title="No upcoming events" text="Check back soon, or create the first one." />
+        )}
+        <div className="event-grid">
+          {rows?.map((e) => tab === "mine"
+            ? <Link key={e.id} to={`/e/${e.id}/manage`} className="card row between"><span><strong>{e.title}</strong><br /><small className="muted">{dateTime(e.starts_at)}</small></span><span className="pill">{e.status}</span></Link>
+            : <EventCard key={e.id} e={e} />)}
+        </div>
+      </div>
+    </Shell>
+  );
+}
