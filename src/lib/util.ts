@@ -20,14 +20,14 @@ export function naira(kobo?: number | null) {
 const TZ = "Africa/Lagos";
 export function dateTime(iso?: string | null) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }).format(new Date(iso));
 }
 export function dayLabel(iso?: string | null) {
   if (!iso) return "";
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso));
 }
 export function timeOnly(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }).format(new Date(iso));
 }
 export function ago(iso?: string | null) {
   if (!iso) return "";

@@ -1,10 +1,54 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
-import { Icon, ReportSheet, Spinner, toast } from "../components/ui";
+import { Avatar, Icon, ReportSheet, Spinner, toast } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { dateTime, naira, shareOrCopy, timeOnly } from "../lib/util";
+import { naira, shareOrCopy } from "../lib/util";
+
+const TZ = "Africa/Lagos";
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: TZ, ...o }).format(new Date(iso));
+export const mapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+
+/** Vertical date strip shown beside the poster. */
+export function DateRail({ iso }: { iso: string }) {
+  return (
+    <div className="date-rail" aria-hidden>
+      <span className="dr-dow">{fmt(iso, { weekday: "long" })}</span>
+      <b>{fmt(iso, { day: "numeric" })}</b>
+      <span className="dr-mon">{fmt(iso, { month: "short" })}</span>
+      <span className="dr-yr">{fmt(iso, { year: "numeric" })}</span>
+    </div>
+  );
+}
+
+/** "Gate access · Boarding pass" card: opening and closing time plus venue. */
+export function BoardingPass({ start, end, venue, school }: { start: string; end: string; venue?: string | null; school?: string | null }) {
+  const place = [venue, school].filter(Boolean).join(", ");
+  return (
+    <div className="pass">
+      <div className="pass-top">
+        <small className="eyebrow">Gate access · Boarding pass</small>
+        <Icon name="ticket" size={18} />
+      </div>
+      <div className="pass-times">
+        <span><small>Gates</small><b>{fmt(start, { hour: "numeric", minute: "2-digit", hour12: true })}</b><small>{fmt(start, { weekday: "short", day: "numeric", month: "short" })}</small></span>
+        <span className="pass-line" />
+        <span className="end"><small>Close</small><b>{fmt(end, { hour: "numeric", minute: "2-digit", hour12: true })}</b><small>{fmt(end, { weekday: "short", day: "numeric", month: "short" })}</small></span>
+      </div>
+      {place && (
+        <>
+          <div className="pass-cut" />
+          <a className="pass-venue" href={mapsUrl(place)} target="_blank" rel="noreferrer">
+            <span className="tile t-orange"><Icon name="map" size={18} /></span>
+            <span className="grow"><small className="eyebrow">Venue</small><strong>{venue || school}</strong>{venue && school && <small className="muted">{school}</small>}</span>
+            <span className="muted small">Map ↗</span>
+          </a>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function EventPage() {
   const { id = "" } = useParams();
@@ -13,6 +57,7 @@ export default function EventPage() {
   const [d, setD] = useState<any>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<{ type: "event"; id: string } | null>(null);
+  const ticketsRef = useRef<HTMLDivElement>(null);
   const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -22,6 +67,10 @@ export default function EventPage() {
   const ended = new Date(e.ends_at) < new Date();
   const img = posterUrl(e.poster_path);
   const login = () => nav(`/auth?next=/e/${id}`);
+  const types: any[] = d.ticket_types;
+  const open = (t: any) => !ended && e.status === "published" && !(t.sales_end && new Date(t.sales_end) < new Date()) && t.remaining > 0;
+  const available = types.filter(open);
+  const from = available.length ? Math.min(...available.map((t) => t.price_kobo)) : null;
 
   async function get(t: any) {
     if (!session) return login();
@@ -47,43 +96,78 @@ export default function EventPage() {
     if (error) return toast(errText(error), "err");
     setD({ ...d, saved: !d.saved });
   }
+  function mainAction() {
+    if (available.length === 1) return get(available[0]);
+    ticketsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   return (
-    <Shell>
-      <PageHead title="Event" back={session ? "/events" : undefined}
-        action={d.is_manager && <Link to={`/e/${id}/manage`} className="btn sm">Manage</Link>} />
-      <article className="page narrow event-page">
-        {img && <img className="hero-poster" src={img} alt={`Poster for ${e.title}`} />}
-        {e.status === "cancelled" && <div className="notice err">This event was cancelled.</div>}
-        {e.status === "draft" && <div className="notice">Draft: only you and your helpers can see this page.</div>}
-        <h1>{e.title}</h1>
-        <p className="accent-text"><strong>{dateTime(e.starts_at)}</strong> – {timeOnly(e.ends_at)}</p>
-        {e.venue && <p><strong>{e.venue}</strong>{e.school ? " · " + e.school : ""}</p>}
-        <p className="muted">Hosted by {d.organizer_name}</p>
-        <div className="row gap wrap">
-          <button className="btn sm" onClick={toggleSave}><Icon name="bookmark" size={16} /> {d.saved ? "Saved" : "Save"}</button>
-          <button className="btn sm" onClick={async () => { if ((await shareOrCopy(e.title, window.location.href)) === "copied") toast("Link copied"); }}><Icon name="share" size={16} /> Share</button>
-          {session && !d.is_manager && <button className="btn sm ghost" onClick={() => setReport({ type: "event", id })}><Icon name="flag" size={16} /> Report</button>}
+    <Shell hideNav>
+      <PageHead title="" back={session ? "/events" : "/"}
+        action={<>
+          {d.is_manager && <Link to={`/e/${id}/manage`} className="btn sm">Manage</Link>}
+          <button className="icon-btn" aria-label="Share" onClick={async () => { if ((await shareOrCopy(e.title, window.location.href)) === "copied") toast("Link copied"); }}><Icon name="share" /></button>
+        </>} />
+      <article className="page narrow event-page with-buybar">
+        <div className="ev-hero">
+          <DateRail iso={e.starts_at} />
+          <div className="ev-poster">{img ? <img src={img} alt={`Poster for ${e.title}`} /> : <span>{e.title.slice(0, 1)}</span>}</div>
         </div>
-        {e.description && <div className="desc">{e.description}</div>}
 
-        <h2>Tickets</h2>
-        {d.my_tickets > 0 && <Link to="/tickets" className="notice ok">You have {d.my_tickets} ticket{d.my_tickets > 1 ? "s" : ""} for this event. Open My tickets</Link>}
-        {d.ticket_types.length === 0 && <p className="muted">No tickets yet.</p>}
-        {d.ticket_types.map((t: any) => {
-          const closed = ended || e.status !== "published" || (t.sales_end && new Date(t.sales_end) < new Date());
-          return (
-            <div className="card ticket-type" key={t.id}>
-              <span className="grow"><strong>{t.name}</strong><small className="muted">{t.remaining > 0 ? `${t.remaining} left` : "Sold out"}</small></span>
-              <strong>{naira(t.price_kobo)}</strong>
-              <button className="btn primary sm" disabled={!!busy || closed || t.remaining <= 0} onClick={() => get(t)}>
-                {busy === t.id ? "..." : t.price_kobo === 0 ? "Get ticket" : "Buy"}
-              </button>
-            </div>
-          );
-        })}
-        {!session && <p className="muted small">You'll sign in or create a free account to get a ticket.</p>}
+        {e.status === "cancelled" && <div className="notice err">This event was cancelled.</div>}
+        {e.status === "draft" && <div className="notice">Draft: only you and your helpers can see this page. Publish it from Manage.</div>}
+        {ended && e.status !== "cancelled" && <div className="notice">This event has ended.</div>}
+
+        <div>
+          <h1 className="ev-title">{e.title}</h1>
+          <div className="ev-actions">
+            <button className={d.saved ? "on" : ""} onClick={toggleSave}><Icon name="heart" size={18} /> {d.saved ? "Saved" : "Save"}</button>
+            <button onClick={async () => { if ((await shareOrCopy(e.title, window.location.href)) === "copied") toast("Link copied"); }}><Icon name="share" size={18} /> Share</button>
+            {session && !d.is_manager && <button onClick={() => setReport({ type: "event", id })}><Icon name="flag" size={18} /> Report</button>}
+          </div>
+        </div>
+
+        {e.description && <section><h2 className="sec">About this event</h2><div className="desc">{e.description}</div></section>}
+
+        <section><h2 className="sec">Gate access</h2><BoardingPass start={e.starts_at} end={e.ends_at} venue={e.venue} school={e.school} /></section>
+
+        <section ref={ticketsRef}>
+          <h2 className="sec">Tickets</h2>
+          {d.my_tickets > 0 && <Link to="/tickets" className="notice ok">You have {d.my_tickets} ticket{d.my_tickets > 1 ? "s" : ""} for this event. Tap to show it.</Link>}
+          {types.length === 0 && <p className="muted">No tickets yet.</p>}
+          <div className="stack">
+            {types.map((t) => (
+              <div className="tix" key={t.id}>
+                <div className="tix-main">
+                  <strong>{t.name}</strong>
+                  <small className="muted">{t.remaining > 0 ? `${t.remaining} remaining` : "Sold out"}</small>
+                </div>
+                <div className="tix-cut" />
+                <div className="tix-side">
+                  <b>{naira(t.price_kobo)}</b>
+                  <button className="btn primary sm" disabled={!!busy || !open(t)} onClick={() => get(t)}>
+                    {busy === t.id ? "..." : t.remaining <= 0 ? "Sold out" : t.price_kobo === 0 ? "Get" : "Buy"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="sec">Organised by</h2>
+          <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organizer on Porthio</small></span></div>
+        </section>
       </article>
+
+      {e.status === "published" && !ended && types.length > 0 && (
+        <div className="buybar">
+          <span><small className="muted">{from === null ? "Tickets" : "From"}</small><b>{from === null ? "Sold out" : naira(from)}</b></span>
+          <button className="btn primary lg" disabled={!available.length || !!busy} onClick={mainAction}>
+            {busy ? "..." : !available.length ? "Sold out" : available.length === 1 && available[0].price_kobo === 0 ? "Get free ticket" : "Get ticket"}
+          </button>
+        </div>
+      )}
       <ReportSheet target={report} onClose={() => setReport(null)} />
     </Shell>
   );

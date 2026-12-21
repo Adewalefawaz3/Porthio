@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { GOOGLE_ENABLED, errText, isSharedDevice, setSharedDevice, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { Logo, toast } from "../components/ui";
+import { Logo, Wordmark, toast } from "../components/ui";
 
 export default function Auth() {
   const [params] = useSearchParams();
@@ -64,7 +64,7 @@ export default function Auth() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-brand"><Logo size={44} /><h1>Porthio</h1></div>
+        <div className="auth-brand"><Logo size={64} /><Wordmark size={30} /><small className="tagline">Connect <i /> Discover <i /> Grow</small></div>
         <p className="muted center">{mode === "signup" ? "Create your free account. No phone number needed." : mode === "forgot" ? "Reset your password" : "Welcome back"}</p>
         {notice && <div className="notice">{notice}</div>}
 

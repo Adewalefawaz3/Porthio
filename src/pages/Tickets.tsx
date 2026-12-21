@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { Shell, PageHead } from "../components/Shell";
-import { Empty, ErrorBox, Spinner } from "../components/ui";
+import { Empty, ErrorBox, Icon, Spinner } from "../components/ui";
+import { mapsUrl } from "./EventPage";
 import { errText, rpc } from "../lib/supabase";
 import { dateTime, naira } from "../lib/util";
 
@@ -50,13 +51,22 @@ export function TicketView() {
       <PageHead title="Ticket" back="/tickets" />
       <div className="page narrow">
         <div className="ticket-pass">
-          <h2>{t.title}</h2>
-          <p>{dateTime(t.starts_at)}{t.venue ? " · " + t.venue : ""}</p>
-          <p className="muted">{t.type_name} · {naira(t.price_kobo)}</p>
+          <div className="tp-head">
+            <small className="eyebrow">Porthio · Admit one</small>
+            <h2>{t.title}</h2>
+            <p>{dateTime(t.starts_at)}</p>
+            {t.venue && <a className="tp-venue" href={mapsUrl(t.venue)} target="_blank" rel="noreferrer"><Icon name="map" size={14} /> {t.venue}</a>}
+          </div>
+          <div className="tp-grid">
+            <span><small>Ticket</small><b>{t.type_name}</b></span>
+            <span><small>Price</small><b>{naira(t.price_kobo)}</b></span>
+            <span><small>Status</small><b className={t.checked_in_at ? "" : "ok-text"}>{t.event_status === "cancelled" ? "Cancelled" : t.checked_in_at ? "Used" : "Valid"}</b></span>
+          </div>
+          <div className="pass-cut" />
           {t.event_status === "cancelled" && <div className="notice err">This event was cancelled.</div>}
           {qr && <img className="qr" src={qr} alt="Ticket QR code" />}
           <div className="backup"><small>Backup code</small><strong>{t.code}</strong></div>
-          <p className="muted small">{t.checked_in_at ? `Checked in at ${dateTime(t.checked_in_at)}` : "Show this at the door. Turn your screen brightness up."}</p>
+          <p className="muted small">{t.checked_in_at ? `Checked in at ${dateTime(t.checked_in_at)}` : "Show this at the gate. Turn your brightness up."}</p>
           <Link to={`/e/${t.event_id}`} className="link">Event details</Link>
         </div>
       </div>

@@ -148,6 +148,16 @@ const PATHS: Record<string, string> = {
   shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
   check: "M5 12l5 5 9-10",
   megaphone: "M3 10v4h4l6 4V6L7 10zM16 9a4 4 0 0 1 0 6",
+  map: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12.2a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2",
+  heart: "M12 20s-7.5-4.6-9.2-9.3C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.4 6.7C19.5 15.4 12 20 12 20z",
+  sparkle: "M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  feed: "M4 4h16v16H4zM4 12h16M9 8h.01",
+  users: "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.4M15.5 4.2a3.5 3.5 0 0 1 0 6.6",
+  chevron: "M9 6l6 6-6 6",
 };
 export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {
   return (
@@ -158,12 +168,19 @@ export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; s
 }
 
 export function Logo({ size = 28 }: { size?: number }) {
+  return <img src="/logo-mark.png" width={size} height={size} alt="" aria-hidden className="logo-mark" />;
+}
+
+/** "Porthio" wordmark: dotless i with an orange dot, like the brand logo. */
+export function Wordmark({ size = 22 }: { size?: number }) {
+  return <span className="wordmark" style={{ fontSize: size }}>Porth<span className="wm-i">ı</span>o</span>;
+}
+
+export function Brand({ size = 30, tagline }: { size?: number; tagline?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden>
-      <rect width="512" height="512" rx="116" fill="#F26A2C" />
-      <path d="M172 92H340A84 84 0 0 1 424 176V268A84 84 0 0 1 340 352H228L140 424L150 344A84 84 0 0 1 88 268V176A84 84 0 0 1 172 92Z" fill="#fff" />
-      <circle cx="256" cy="212" r="50" fill="none" stroke="#F26A2C" strokeWidth="28" />
-      <path d="M206 162V318" fill="none" stroke="#F26A2C" strokeWidth="28" strokeLinecap="round" />
-    </svg>
+    <span className="brand-lockup">
+      <Logo size={size} />
+      <span className="brand-text"><Wordmark size={size * 0.72} />{tagline && <small className="tagline">Connect <i /> Discover <i /> Grow</small>}</span>
+    </span>
   );
 }

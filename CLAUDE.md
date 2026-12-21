@@ -12,4 +12,4 @@ Rules
 - Only the Supabase URL and anon/publishable key go into VITE_ env vars.
 - Ask before anything that costs money, deletes data, or changes a live project's database.
 - schema.sql is for a NEW project only. For changes to a live database, write a new file in `supabase/migrations/` instead of editing schema.sql.
-- Keep the white/orange design tokens in `src/styles.css` (primary #F26A2C).
+- Keep the design tokens in `src/styles.css`: dark by default (light optional), brand orange #FF5A1F with the `--grad` orange gradient, Poppins for headings, Inter for text. Logo files: `public/logo-mark.png`, icons `public/icon-*.png`.

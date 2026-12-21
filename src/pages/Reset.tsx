@@ -26,7 +26,7 @@ export default function Reset() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-brand"><Logo size={44} /><h1>New password</h1></div>
+        <div className="auth-brand"><Logo size={56} /><h1>New password</h1></div>
         {!ready ? <p className="muted center">Open this page from the reset link in your email. If the link expired, request a new one from Sign in.</p> : (
           <form onSubmit={save} className="stack">
             <label className="field"><span>New password</span>

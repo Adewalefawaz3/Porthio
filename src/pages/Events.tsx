@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Empty, ErrorBox, Icon, Spinner, Tabs } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
@@ -8,18 +8,23 @@ import { dateTime, naira } from "../lib/util";
 
 type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string };
 
+const dd = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", ...o }).format(new Date(iso));
+
 export function EventCard({ e }: { e: Ev }) {
   const img = posterUrl(e.poster_path);
   const price = e.min_price == null ? "" : e.has_free ? "Free" : "From " + naira(e.min_price);
   return (
     <Link to={`/e/${e.id}`} className="event-card">
-      <div className="poster">{img ? <img src={img} alt="" loading="lazy" /> : <span>{e.title.slice(0, 1)}</span>}</div>
+      <div className="poster">
+        {img ? <img src={img} alt="" loading="lazy" /> : <span>{e.title.slice(0, 1)}</span>}
+        <span className="date-chip"><b>{dd(e.starts_at, { day: "numeric" })}</b>{dd(e.starts_at, { month: "short" })}</span>
+        {price && <span className="price-chip">{price}</span>}
+      </div>
       <div className="ev-body">
         <small className="accent-text">{dateTime(e.starts_at)}</small>
         <strong>{e.title}</strong>
         <small className="muted ellipsis">{[e.venue, e.school].filter(Boolean).join(" · ")}</small>
         <div className="row gap-xs">
-          {price && <span className="pill">{price}</span>}
           {e.sold_out && <span className="pill warn">Sold out</span>}
           {e.status && e.status !== "published" && <span className="pill">{e.status}</span>}
         </div>
@@ -30,7 +35,10 @@ export function EventCard({ e }: { e: Ev }) {
 
 export default function Events() {
   const { session } = useAuth();
-  const [tab, setTab] = useState<"discover" | "saved" | "mine">("discover");
+  const [params, setParams] = useSearchParams();
+  const t0 = params.get("tab");
+  const tab: "discover" | "saved" | "mine" = session && (t0 === "saved" || t0 === "mine") ? t0 : "discover";
+  const setTab = (v: string) => setParams(v === "discover" ? {} : { tab: v }, { replace: true });
   const [q, setQ] = useState("");
   const [school, setSchool] = useState("");
   const [price, setPrice] = useState("all");
@@ -67,6 +75,23 @@ export default function Events() {
               </select>
             </div>
           </div>
+        )}
+        {tab === "discover" && rows && rows.length > 0 && !q && !school && price === "all" && (
+          <>
+            <div className="section-head"><h2>Featured</h2><Link to="/events/feed" className="link"><Icon name="feed" size={16} /> Swipe view</Link></div>
+            <div className="featured">
+              {rows.slice(0, 6).map((e) => {
+                const img = posterUrl(e.poster_path);
+                return (
+                  <Link key={e.id} to={`/e/${e.id}`} className="feat-card">
+                    {img ? <img src={img} alt="" /> : <span className="feat-ph">{e.title.slice(0, 1)}</span>}
+                    <span className="feat-info"><small>{dateTime(e.starts_at)}</small><strong>{e.title}</strong><small>{e.venue || e.school || ""}</small></span>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="section-head"><h2>All upcoming</h2></div>
+          </>
         )}
         {error && <ErrorBox error={error} />}
         {!rows && !error && <Spinner />}
