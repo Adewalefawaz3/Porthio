@@ -1,6 +1,28 @@
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { Brand, Icon, Logo, Wordmark } from "../components/ui";
+import { Brand, Icon } from "../components/ui";
+
+/** Little phone-style chat preview used on the home and sign-in pages. */
+export function ChatMock() {
+  return (
+    <div className="phone">
+      <div className="phone-head">
+        <span className="dot-av">CS</span>
+        <span className="grow"><strong>CSC 300L</strong><small>128 members · 14 online</small></span>
+      </div>
+      <div className="phone-body">
+        <div className="day-pill">Today</div>
+        <div className="mb ann"><b>📣 Announcement · Admin</b>Test moved to Friday 10am, LT 2. Bring your ID card.</div>
+        <div className="mb them"><i>Tolu</i>Who has the past questions? 🙏</div>
+        <div className="mb them file"><span className="fx">PDF</span><span>CSC301 past Qs.pdf<small>1.2 MB</small></span></div>
+        <div className="mb me">You're a legend 🔥</div>
+        <div className="mb them voice"><span className="play-dot">▶</span><span className="wave" /><small>0:14</small></div>
+        <div className="mock-poll"><span>📊 Extra class: which day?</span><i style={{ width: "68%" }}><b>Saturday · 68%</b></i><i style={{ width: "32%" }}><b>Sunday · 32%</b></i></div>
+      </div>
+      <div className="phone-compose"><span>Message</span><span className="send-dot">➤</span></div>
+    </div>
+  );
+}
 
 export default function Landing() {
   const { session } = useAuth();
@@ -10,56 +32,57 @@ export default function Landing() {
       <div className="land-glow" aria-hidden />
       <header className="land-top">
         <Brand size={34} />
-        <Link to="/auth" className="btn ghost sm">Sign in</Link>
+        <div className="row gap-xs">
+          <Link to="/events" className="btn ghost sm">Events</Link>
+          <Link to="/auth" className="btn sm">Sign in</Link>
+        </div>
       </header>
 
-      <section className="hero">
-        <div className="hero-mark"><Logo size={96} /></div>
-        <h1>Your groups and events,<br /><span className="grad-text">in any browser.</span></h1>
-        <p className="hero-tag">Connect <i /> Discover <i /> Grow</p>
-        <p>No phone number, SIM or app download. Open <Wordmark size={17} /> on your phone, a friend's laptop or a cybercafé PC and pick up where you left off.</p>
-        <div className="hero-cta">
-          <Link to="/auth?mode=signup" className="btn primary lg">Create free account</Link>
-          <Link to="/events" className="btn lg">Explore events</Link>
+      <section className="hero split">
+        <div className="hero-copy">
+          <span className="hero-badge"><Icon name="sparkle" size={14} /> Built for Nigerian students</span>
+          <h1>The group chat for your <span className="grad-text">whole class.</span></h1>
+          <p>Class updates, hostel gist, club plans and campus events in one place. No phone number, no SIM, no app download. Works on any phone, laptop or café PC.</p>
+          <div className="hero-cta">
+            <Link to="/auth?mode=signup" className="btn primary lg">Start chatting, it's free</Link>
+            <Link to="/join" className="btn lg"><Icon name="link" size={18} /> I have an invite code</Link>
+          </div>
+          <p className="hero-tag">Connect <i /> Discover <i /> Grow</p>
         </div>
-      </section>
-
-      <section className="showcase" aria-hidden>
-        <div className="mock chat-mock">
-          <div className="mock-head"><span className="dot-av">CS</span><span><strong>CSC 300L</strong><small>128 members</small></span></div>
-          <div className="mb them">Test moved to Friday 10am</div>
-          <div className="mb ann"><b>📣 Announcement</b>Bring your ID card to the hall.</div>
-          <div className="mb me">Noted, thanks! 🙏</div>
-          <div className="mock-poll"><span>Extra class day?</span><i style={{ width: "68%" }}><b>Saturday · 68%</b></i></div>
-        </div>
-        <div className="mock pass-mock">
-          <small className="eyebrow">Gate access · Boarding pass</small>
-          <div className="pass-times"><span><small>Gates</small><b>6:00 PM</b><small>Dec 27</small></span><span className="ar">→</span><span><small>Close</small><b>11:30 PM</b><small>Dec 27</small></span></div>
-          <div className="pass-cut" />
-          <div className="pass-foot"><span><small>Ticket</small><b>Regular · ₦3,000</b></span><span className="qr-mini" /></div>
-        </div>
+        <div className="hero-visual"><ChatMock /></div>
       </section>
 
       <section className="pillars">
         {[
-          ["users", "Groups that stay calm", "One invite link. You choose: let people in straight away, or approve each request. Announcements, polls, voice notes and files."],
-          ["ticket", "Events with real tickets", "Publish an event page, sell or give out tickets, and scan QR codes at the gate with any phone."],
-          ["lock", "Safe on shared computers", "Tick “shared device” and you're signed out when you leave. Nobody sees your chats on a café PC."],
-          ["sparkle", "Light on data", "Opens fast on 3G, installs like an app, and keeps working when your network drops."],
-        ].map(([icon, h, p]) => (
+          ["megaphone", "t-orange", "Announcements nobody misses", "Pinned to the top, with “seen by 96 of 128” so reps know who got the message."],
+          ["shield", "t-blue", "You control who gets in", "One invite link. Approve each request, or let people in straight away. Remove spammers in a tap."],
+          ["mic", "t-pink", "Voice notes, polls and files", "Everything a class group needs: past questions, quick polls, timetables and voice notes."],
+          ["lock", "t-green", "Safe on shared computers", "Tick “shared device” and you're signed out when you leave. No one sees your chats on a café PC."],
+          ["ticket", "t-purple", "Campus events with tickets", "Find parties, talks and shows. Get a QR ticket and join the official event chat."],
+          ["sparkle", "t-teal", "Light on data", "Opens fast on weak networks and installs on your home screen like an app."],
+        ].map(([icon, tone, h, p]) => (
           <div className="pillar" key={h}>
-            <span className="tile t-orange"><Icon name={icon} size={22} /></span>
+            <span className={"tile " + tone}><Icon name={icon} size={20} /></span>
             <h2>{h}</h2>
             <p>{p}</p>
           </div>
         ))}
       </section>
 
-      <section className="land-cta">
-        <h2>Bring your people together.</h2>
-        <Link to="/auth?mode=signup" className="btn primary lg">Get started, it's free</Link>
+      <section className="how">
+        <h2>Up and running in a minute</h2>
+        <ol>
+          <li><b>1</b><span><strong>Sign up with email</strong><small>No phone number or OTP code.</small></span></li>
+          <li><b>2</b><span><strong>Create your class group</strong><small>Name it, choose who can join.</small></span></li>
+          <li><b>3</b><span><strong>Drop the link in your class</strong><small>Classmates join from any browser.</small></span></li>
+        </ol>
       </section>
-      <footer className="land-foot"><Brand size={22} /> <span>Built in Nigeria for students, creators and communities.</span></footer>
+
+      <section className="land-cta">
+        <h2>Bring your class together.</h2>
+        <Link to="/auth?mode=signup" className="btn primary lg">Create free account</Link>
+      </section>
+      <footer className="land-foot"><Brand size={22} /> <span>Made in Nigeria for students, clubs and communities.</span></footer>
     </div>
   );
 }

@@ -3,9 +3,11 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { CONFIGURED } from "./lib/supabase";
 import { applyTheme } from "./lib/theme";
+import { captureRef } from "./lib/ref";
 import "./styles.css";
 
 applyTheme();
+captureRef();
 
 function Setup() {
   return (

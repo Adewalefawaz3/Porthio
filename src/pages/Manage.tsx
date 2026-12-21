@@ -5,7 +5,7 @@ import { Empty, Icon, Spinner, Tabs, toast } from "../components/ui";
 import { PAYMENTS_ENABLED, errText, rpc, supabase } from "../lib/supabase";
 import { dateTime, naira, shareOrCopy } from "../lib/util";
 
-type T = "overview" | "tickets" | "people" | "helpers";
+type T = "overview" | "tickets" | "people" | "promoters" | "helpers";
 
 export default function Manage() {
   const { id = "" } = useParams();
@@ -17,7 +17,7 @@ export default function Manage() {
   if (!d || !d.is_manager) return <Shell><div className="page narrow center"><h2>Not available</h2><p className="muted">Only the organizer and helpers can manage this event.</p><Link className="btn" to="/events">Events</Link></div></Shell>;
   const org = d.is_organizer;
   const items: { id: T; label: string }[] = org
-    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "helpers", label: "Helpers" }]
+    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "promoters", label: "Promoters" }, { id: "helpers", label: "Helpers" }]
     : [{ id: "people", label: "Attendees" }];
   const current = org ? tab : "people";
   return (
@@ -28,6 +28,7 @@ export default function Manage() {
         {current === "overview" && <Overview d={d} reload={load} />}
         {current === "tickets" && <TicketTypes id={id} reload={load} />}
         {current === "people" && <People id={id} />}
+        {current === "promoters" && <Promoters id={id} />}
         {current === "helpers" && <Helpers id={id} />}
       </div>
     </Shell>
@@ -184,6 +185,25 @@ function Helpers({ id }: { id: string }) {
         <ul className="list">{rows.map((r) => (
           <li key={r.user_id} className="list-row static"><span className="grow">{r.display_name}</span>
             <button className="link" onClick={async () => { await rpc("remove_event_staff", { _event: id, _user: r.user_id }).catch((e) => toast(errText(e), "err")); load(); }}>Remove</button></li>
+        ))}</ul>
+      )}
+    </div>
+  );
+}
+
+function Promoters({ id }: { id: string }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  useEffect(() => { rpc<any[]>("event_promoters", { _event: id }).then(setRows).catch(() => setRows([])); }, [id]);
+  if (!rows) return <Spinner />;
+  return (
+    <div className="stack">
+      <p className="muted">Anyone who shares your event from Porthio gets their own link. When people get tickets through it, they show up here, so you can reward your best promoters.</p>
+      {rows.length === 0 ? <Empty title="No promoter sales yet" text="Ask friends and student reps to tap Share on your event page. Their link is tracked automatically." /> : (
+        <ul className="list">{rows.map((r, i) => (
+          <li key={r.user_id} className="list-row static">
+            <span className="rank">{i + 1}</span>
+            <span className="grow"><strong>{r.display_name}</strong><small className="muted">{r.tickets} ticket{r.tickets === 1 ? "" : "s"}{Number(r.paid_kobo) ? " · " + naira(Number(r.paid_kobo)) + " sold" : ""}</small></span>
+          </li>
         ))}</ul>
       )}
     </div>

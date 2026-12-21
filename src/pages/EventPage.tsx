@@ -5,6 +5,7 @@ import { Avatar, Icon, ReportSheet, Spinner, toast } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { naira, shareOrCopy } from "../lib/util";
+import { getRef, withRef } from "../lib/ref";
 
 const TZ = "Africa/Lagos";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: TZ, ...o }).format(new Date(iso));
@@ -52,7 +53,7 @@ export function BoardingPass({ start, end, venue, school }: { start: string; end
 
 export default function EventPage() {
   const { id = "" } = useParams();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const nav = useNavigate();
   const [d, setD] = useState<any>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
@@ -77,11 +78,11 @@ export default function EventPage() {
     setBusy(t.id);
     try {
       if (t.price_kobo === 0) {
-        await rpc("claim_free_ticket", { _type: t.id });
+        await rpc("claim_free_ticket", { _type: t.id, _ref: getRef() });
         toast("You're in! Your ticket is in My tickets.", "ok");
         nav("/tickets");
       } else {
-        const { data, error } = await supabase.functions.invoke("create-checkout", { body: { ticket_type_id: t.id, return_url: window.location.origin + "/pay/return" } });
+        const { data, error } = await supabase.functions.invoke("create-checkout", { body: { ticket_type_id: t.id, return_url: window.location.origin + "/pay/return", ref: getRef() } });
         if (error) { const ctx = await (error as any).context?.json?.().catch(() => null); throw new Error(ctx?.error || error.message); }
         if (!data?.authorization_url) throw new Error(data?.error || "Payment could not start");
         window.location.href = data.authorization_url;
@@ -96,6 +97,14 @@ export default function EventPage() {
     if (error) return toast(errText(error), "err");
     setD({ ...d, saved: !d.saved });
   }
+  const shareUrl = withRef(`${window.location.origin}/e/${id}`, profile?.promo_code);
+  const canChat = d.my_tickets > 0 || d.is_manager;
+  async function openChat() {
+    if (!session) return login();
+    setBusy("chat");
+    try { const gid = await rpc<string>("open_event_chat", { _event: id }); nav(`/g/${gid}`); }
+    catch (err) { toast(errText(err), "err"); setBusy(null); }
+  }
   function mainAction() {
     if (available.length === 1) return get(available[0]);
     ticketsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -106,7 +115,7 @@ export default function EventPage() {
       <PageHead title="" back={session ? "/events" : "/"}
         action={<>
           {d.is_manager && <Link to={`/e/${id}/manage`} className="btn sm">Manage</Link>}
-          <button className="icon-btn" aria-label="Share" onClick={async () => { if ((await shareOrCopy(e.title, window.location.href)) === "copied") toast("Link copied"); }}><Icon name="share" /></button>
+          <button className="icon-btn" aria-label="Share" onClick={async () => { if ((await shareOrCopy(e.title, shareUrl)) === "copied") toast(profile?.promo_code ? "Your promoter link is copied" : "Link copied"); }}><Icon name="share" /></button>
         </>} />
       <article className="page narrow event-page with-buybar">
         <div className="ev-hero">
@@ -122,12 +131,18 @@ export default function EventPage() {
           <h1 className="ev-title">{e.title}</h1>
           <div className="ev-actions">
             <button className={d.saved ? "on" : ""} onClick={toggleSave}><Icon name="heart" size={18} /> {d.saved ? "Saved" : "Save"}</button>
-            <button onClick={async () => { if ((await shareOrCopy(e.title, window.location.href)) === "copied") toast("Link copied"); }}><Icon name="share" size={18} /> Share</button>
+            <button onClick={async () => { if ((await shareOrCopy(e.title, shareUrl)) === "copied") toast(profile?.promo_code ? "Your promoter link is copied" : "Link copied"); }}><Icon name="share" size={18} /> Share</button>
             {session && !d.is_manager && <button onClick={() => setReport({ type: "event", id })}><Icon name="flag" size={18} /> Report</button>}
           </div>
         </div>
 
         {e.description && <section><h2 className="sec">About this event</h2><div className="desc">{e.description}</div></section>}
+
+        <button className={"ev-chat" + (canChat ? " open" : "")} onClick={canChat ? openChat : mainAction} disabled={busy === "chat"}>
+          <span className="tile t-orange"><Icon name="chat" size={20} /></span>
+          <span className="grow"><strong>Official event chat</strong><small className="muted">{canChat ? "Meet other ticket holders and get updates from the organizer" : "Get a ticket to unlock the chat with other attendees"}</small></span>
+          {canChat ? <span className="pill accent">Open</span> : <Icon name="lock" size={18} />}
+        </button>
 
         <section><h2 className="sec">Gate access</h2><BoardingPass start={e.starts_at} end={e.ends_at} venue={e.venue} school={e.school} /></section>
 

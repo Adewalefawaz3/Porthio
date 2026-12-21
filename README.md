@@ -30,6 +30,7 @@ You need three free accounts: **GitHub**, **Supabase** and **Cloudflare**. Payst
 2. When the project is ready, open **SQL Editor** → **New query**.
 3. Open `supabase/schema.sql` from the zip, copy **all** of it, paste it in and click **Run**. You should see "Success. No rows returned".
    Run it only once, on a new project. It creates every table, security rule, function and file bucket.
+   Then run each file in `supabase/migrations/` the same way, oldest first. They add later features (official event chats, promoter links).
 4. Open **Project Settings → API** (or **Connect**). Copy:
    - **Project URL**, e.g. `https://abcd1234.supabase.co`
    - **anon / publishable key** (the long public one, **not** the service_role / secret key)

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { GOOGLE_ENABLED, errText, isSharedDevice, setSharedDevice, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { Logo, Wordmark, toast } from "../components/ui";
+import { Brand, Icon, Logo, toast } from "../components/ui";
+import { ChatMock } from "./Landing";
 
 export default function Auth() {
   const [params] = useSearchParams();
@@ -16,6 +17,7 @@ export default function Auth() {
   const [school, setSchool] = useState("");
   const [shared, setShared] = useState(isSharedDevice());
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => setNotice(""), [mode]);
@@ -63,9 +65,21 @@ export default function Auth() {
 
   return (
     <div className="auth-page">
+      <aside className="auth-side" aria-hidden>
+        <Brand size={40} tagline />
+        <h2>The group chat for your whole class.</h2>
+        <p>Announcements, polls, voice notes, files and event tickets. No phone number, no SIM, works on any browser.</p>
+        <ChatMock />
+      </aside>
       <div className="auth-card">
-        <div className="auth-brand"><Logo size={64} /><Wordmark size={30} /><small className="tagline">Connect <i /> Discover <i /> Grow</small></div>
-        <p className="muted center">{mode === "signup" ? "Create your free account. No phone number needed." : mode === "forgot" ? "Reset your password" : "Welcome back"}</p>
+        <div className="auth-brand"><Link to="/"><Logo size={56} /></Link><h1>{mode === "signup" ? "Create your account" : mode === "forgot" ? "Reset password" : "Welcome back"}</h1>
+          <p className="muted center">{mode === "signup" ? "Join your classmates in under a minute. No phone number needed." : mode === "forgot" ? "We'll email you a link to set a new password." : "Sign in to your chats and tickets."}</p></div>
+        {mode !== "forgot" && (
+          <div className="seg auth-seg" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "on" : ""} onClick={() => setMode("signin")}>Sign in</button>
+            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>Create account</button>
+          </div>
+        )}
         {notice && <div className="notice">{notice}</div>}
 
         {GOOGLE_ENABLED && mode !== "forgot" && !shared && (
@@ -81,16 +95,19 @@ export default function Auth() {
         <form onSubmit={submit} className="stack">
           {mode === "signup" && (
             <label className="field"><span>Your name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} required />
+              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="What should classmates call you?" required />
             </label>
           )}
           <label className="field"><span>Email</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
           </label>
           {mode !== "forgot" && (
             <label className="field"><span>Password</span>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required
-                autoComplete={shared ? "off" : mode === "signup" ? "new-password" : "current-password"} />
+              <span className="pw-wrap">
+                <input type={showPw ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required
+                  placeholder={mode === "signup" ? "At least 8 characters" : ""} autoComplete={shared ? "off" : mode === "signup" ? "new-password" : "current-password"} />
+                <button type="button" className="pw-eye" onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"}><Icon name={showPw ? "eyeoff" : "eye"} size={18} /></button>
+              </span>
             </label>
           )}
           {mode === "signup" && (
@@ -110,11 +127,9 @@ export default function Auth() {
         </form>
 
         <div className="auth-links">
-          {mode === "signin" && <>
-            <button className="link" onClick={() => setMode("forgot")}>Forgot password?</button>
-            <button className="link" onClick={() => setMode("signup")}>New here? Create an account</button>
-          </>}
-          {mode !== "signin" && <button className="link" onClick={() => setMode("signin")}>I already have an account</button>}
+          {mode === "signin" && <button className="link" onClick={() => setMode("forgot")}>Forgot password?</button>}
+          {mode === "forgot" && <button className="link" onClick={() => setMode("signin")}>Back to sign in</button>}
+          <small className="muted center">By continuing you agree to keep Porthio friendly and safe. Report anything that isn't.</small>
         </div>
       </div>
     </div>

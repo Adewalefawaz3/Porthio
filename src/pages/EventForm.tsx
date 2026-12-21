@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Icon, Spinner, toast } from "../components/ui";
 import { PAYMENTS_ENABLED, errText, posterUrl, supabase } from "../lib/supabase";
-import { fromLocalInput, toLocalInput } from "../lib/util";
+import { fromLocalInput, naira, toLocalInput } from "../lib/util";
+import { BoardingPass, DateRail, mapsUrl } from "./EventPage";
 
 type TT = { id?: string; name: string; price: string; quantity: string };
 
@@ -16,6 +17,7 @@ export default function EventForm() {
   const [types, setTypes] = useState<TT[]>([{ name: "Free entry", price: "0", quantity: "100" }]);
   const [poster, setPoster] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -65,45 +67,86 @@ export default function EventForm() {
 
   if (loading) return <Shell hideNav><Spinner /></Shell>;
   const img = poster ? URL.createObjectURL(poster) : posterUrl(f.poster_path);
+  const steps = editing ? ["Basics", "Time & place", "Review"] : ["Basics", "Time & place", "Tickets", "Review"];
+  const last = steps.length - 1;
+  const stepName = steps[step];
+  function next() {
+    if (stepName === "Basics" && f.title.trim().length < 3) return toast("Give your event a title (3+ characters)", "err");
+    if (stepName === "Time & place" && (!f.starts || !f.ends || f.ends <= f.starts)) return toast("Check the start and end times", "err");
+    if (stepName === "Tickets" && !types.some((t) => t.name.trim())) return toast("Add at least one ticket", "err");
+    setStep(step + 1); window.scrollTo(0, 0);
+  }
+  const back = () => (step === 0 ? nav(editing ? `/e/${id}/manage` : "/events") : setStep(step - 1));
+
   return (
     <Shell hideNav>
-      <PageHead title={editing ? "Edit event" : "Create event"} back={editing ? `/e/${id}/manage` : "/events"} />
-      <form className="page narrow stack" onSubmit={save}>
-        <label className="poster-pick">
-          {img ? <img src={img} alt="Poster preview" /> : <span><Icon name="plus" /> Add a poster (optional, under 3 MB)</span>}
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setPoster(e.target.files?.[0] || null)} />
-        </label>
-        <label className="field"><span>Title</span><input value={f.title} onChange={set("title")} maxLength={120} required /></label>
-        <div className="row gap">
-          <label className="field grow"><span>Starts</span><input type="datetime-local" value={f.starts} onChange={set("starts")} required /></label>
-          <label className="field grow"><span>Ends</span><input type="datetime-local" value={f.ends} onChange={set("ends")} required /></label>
+      <PageHead title={editing ? "Edit event" : "Create event"} back={back} action={<span className="muted small">{step + 1}/{steps.length}</span>} />
+      <form className="page narrow stack wizard" onSubmit={(e) => { e.preventDefault(); if (step < last) next(); else save(e); }}>
+        <div className="steps" aria-hidden>{steps.map((n, i) => <span key={n} className={i <= step ? "on" : ""} />)}</div>
+        <div className="step-head">
+          <h2>{{ "Basics": "The basics", "Time & place": "Time and location", "Tickets": "Tickets and pricing", "Review": "Review and create" }[stepName]}</h2>
+          <p className="muted">{{ "Basics": "Name, poster and description. You can always edit later.", "Time & place": "A clear time and place helps people plan.", "Tickets": "Add at least one ticket: free or paid. You can add more later.", "Review": editing ? "Check everything, then save." : "Your event is saved as a draft. Publish it from the next screen when you're ready." }[stepName]}</p>
         </div>
-        <small className="muted">Times are Nigeria time (WAT).</small>
-        <label className="field"><span>Venue</span><input value={f.venue} onChange={set("venue")} maxLength={160} placeholder="e.g. Main Auditorium" /></label>
-        <label className="field"><span>School (optional)</span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="Helps students find it" /></label>
-        <label className="field"><span>Description</span><textarea rows={5} value={f.description} onChange={set("description")} maxLength={4000} /></label>
-        <label className="field"><span>Who can find it</span>
-          <select value={f.visibility} onChange={set("visibility")}>
-            <option value="public">Public: listed in Discover</option><option value="unlisted">Unlisted: only people with the link</option>
-          </select>
-        </label>
-        {!editing && (
-          <fieldset className="card stack">
-            <legend>Tickets</legend>
-            {types.map((t, i) => (
-              <div className="ticket-edit" key={i}>
-                <input value={t.name} placeholder="Ticket name" maxLength={60} onChange={(e) => setTypes(types.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
-                <label className="mini"><span>Price ₦</span><input type="number" min={0} step={50} value={t.price} disabled={!PAYMENTS_ENABLED}
+
+        {stepName === "Basics" && <>
+          <label className="poster-pick">
+            {img ? <img src={img} alt="Poster preview" /> : <span className="pp-empty"><span className="tile t-orange"><Icon name="plus" /></span><strong>Add a poster</strong><small className="muted">JPG or PNG, under 3 MB. Portrait looks best.</small></span>}
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setPoster(e.target.files?.[0] || null)} />
+          </label>
+          <label className="field"><span>Event name</span><input value={f.title} onChange={set("title")} maxLength={120} placeholder="e.g. Freshers' Night 2027" required autoFocus /></label>
+          <label className="field"><span>Description</span><textarea rows={5} value={f.description} onChange={set("description")} maxLength={4000} placeholder="What should people expect? Dress code, lineup, what to bring..." /></label>
+          <div className="field"><span>Who can find it</span>
+            <div className="choice-grid">
+              <button type="button" className={"choice-card" + (f.visibility === "public" ? " on" : "")} onClick={() => setF({ ...f, visibility: "public" })}><Icon name="search" /><strong>Public</strong><small>Listed in Discover</small></button>
+              <button type="button" className={"choice-card" + (f.visibility === "unlisted" ? " on" : "")} onClick={() => setF({ ...f, visibility: "unlisted" })}><Icon name="link" /><strong>Unlisted</strong><small>Only people with the link</small></button>
+            </div>
+          </div>
+        </>}
+
+        {stepName === "Time & place" && <>
+          <label className="field"><span>Starts</span><input type="datetime-local" value={f.starts} onChange={set("starts")} required /></label>
+          <label className="field"><span>Ends</span><input type="datetime-local" value={f.ends} onChange={set("ends")} required /></label>
+          <small className="muted">Times are Nigeria time (WAT).</small>
+          <label className="field"><span>Venue</span><input value={f.venue} onChange={set("venue")} maxLength={160} placeholder="e.g. Main Auditorium, Ilorin" /></label>
+          <label className="field"><span>School or city (optional)</span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="Helps people nearby find it" /></label>
+          {f.venue && <a className="link small" href={mapsUrl([f.venue, f.school].filter(Boolean).join(", "))} target="_blank" rel="noreferrer">Check this place on Google Maps ↗</a>}
+        </>}
+
+        {stepName === "Tickets" && <>
+          {types.map((t, i) => (
+            <div className="card stack" key={i}>
+              <div className="row between"><strong>Ticket {i + 1}</strong>{types.length > 1 && <button type="button" className="icon-btn" aria-label="Remove ticket" onClick={() => setTypes(types.filter((_, j) => j !== i))}><Icon name="trash" size={18} /></button>}</div>
+              <label className="field"><span>Name</span><input value={t.name} placeholder="e.g. Regular, VIP, Early bird" maxLength={60} onChange={(e) => setTypes(types.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></label>
+              <div className="row gap">
+                <label className="field grow"><span>Price (₦)</span><input type="number" inputMode="numeric" min={0} step={50} value={t.price} disabled={!PAYMENTS_ENABLED}
                   onChange={(e) => setTypes(types.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} /></label>
-                <label className="mini"><span>How many</span><input type="number" min={1} value={t.quantity} onChange={(e) => setTypes(types.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></label>
-                {types.length > 1 && <button type="button" className="icon-btn" aria-label="Remove ticket" onClick={() => setTypes(types.filter((_, j) => j !== i))}><Icon name="x" size={18} /></button>}
+                <label className="field grow"><span>How many</span><input type="number" inputMode="numeric" min={1} value={t.quantity} onChange={(e) => setTypes(types.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></label>
               </div>
-            ))}
-            <button type="button" className="link" onClick={() => setTypes([...types, { name: "", price: "0", quantity: "50" }])}>+ Add ticket type</button>
-            {!PAYMENTS_ENABLED && <small className="muted">Paid tickets are switched off until payments are set up and tested.</small>}
-          </fieldset>
+            </div>
+          ))}
+          <button type="button" className="btn" onClick={() => setTypes([...types, { name: "", price: "0", quantity: "50" }])}><Icon name="plus" size={18} /> Add another ticket</button>
+          <div className="notice">{PAYMENTS_ENABLED ? "Paid tickets: Porthio keeps 5% per ticket. Free tickets have no fee." : "Free tickets only for now. Paid tickets switch on once payments are set up."}</div>
+        </>}
+
+        {stepName === "Review" && (
+          <div className="review">
+            <div className="ev-hero">
+              {f.starts && <DateRail iso={fromLocalInput(f.starts)} />}
+              <div className="ev-poster">{img ? <img src={img} alt="" /> : <span>{(f.title || "?").slice(0, 1)}</span>}</div>
+            </div>
+            <h1 className="ev-title">{f.title}</h1>
+            {f.starts && f.ends && <BoardingPass start={fromLocalInput(f.starts)} end={fromLocalInput(f.ends)} venue={f.venue || null} school={f.school || null} />}
+            {!editing && <div className="stack">{types.filter((t) => t.name.trim()).map((t, i) => (
+              <div className="tix" key={i}><div className="tix-main"><strong>{t.name}</strong><small className="muted">{t.quantity} available</small></div><div className="tix-cut" /><div className="tix-side"><b>{naira(Math.round(Number(t.price || 0) * 100))}</b></div></div>
+            ))}</div>}
+            <small className="muted">{f.visibility === "public" ? "Public: listed in Discover once published." : "Unlisted: only people with the link can see it."}</small>
+          </div>
         )}
-        <button className="btn primary block lg" disabled={busy}>{busy ? "Saving..." : editing ? "Save changes" : "Create draft"}</button>
+
+        <div className="wizard-bar">
+          {step > 0 && <button type="button" className="btn lg" onClick={back}>Back</button>}
+          <button className="btn primary lg grow-btn" disabled={busy}>{busy ? "Saving..." : step < last ? "Continue" : editing ? "Save changes" : "Create draft"}</button>
+        </div>
       </form>
     </Shell>
   );

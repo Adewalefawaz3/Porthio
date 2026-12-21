@@ -23,13 +23,13 @@ Deno.serve(async (req) => {
     const { data: { user } } = token ? await admin.auth.getUser(token) : { data: { user: null } };
     if (!user) return json({ error: "Please sign in first." }, 401, h);
 
-    const { ticket_type_id, return_url } = await req.json();
+    const { ticket_type_id, return_url, ref } = await req.json();
     if (typeof ticket_type_id !== "string") return json({ error: "Missing ticket." }, 400, h);
     let callback = (allowed[0] || "") + "/pay/return";
     try { const u = new URL(return_url); if (allowed.length === 0 || allowed.includes(u.origin) || u.origin.startsWith("http://localhost")) callback = u.origin + "/pay/return"; } catch { /* keep default */ }
 
     const reference = "gst_" + crypto.randomUUID().replace(/-/g, "");
-    const { data: order, error } = await admin.rpc("create_order", { _user: user.id, _type: ticket_type_id, _reference: reference });
+    const { data: order, error } = await admin.rpc("create_order", { _user: user.id, _type: ticket_type_id, _reference: reference, _ref: typeof ref === "string" ? ref.slice(0, 12) : null });
     if (error) return json({ error: error.message }, 400, h);
 
     const res = await fetch("https://api.paystack.co/transaction/initialize", {

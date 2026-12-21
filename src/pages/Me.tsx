@@ -69,6 +69,7 @@ export default function Me() {
           <Row to="/events?tab=saved" icon="heart" tone="t-pink" title="Saved events" sub="Events you liked" />
           <Row to="/events?tab=mine" icon="calendar" tone="t-blue" title="Events I run" sub="Sales, attendees, scanning" />
           <Row to="/events/new" icon="plus" tone="t-green" title="Create an event" sub="Free or paid tickets" />
+          <Row to="/promote" icon="sparkle" tone="t-purple" title="Promoter hub" sub={profile?.promo_code ? "Your code: " + profile.promo_code : "Share events, track your tickets"} />
         </div>
 
         <div className="menu">
