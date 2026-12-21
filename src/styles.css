@@ -851,3 +851,6 @@ button.choice-card.on svg { color: var(--primary); }
 .doc .lead { font-size: 1.12rem; color: var(--text); }
 .doc p, .doc li { color: color-mix(in srgb, var(--text) 86%, var(--text-2)); }
 .hscroll, .featured { scroll-padding-inline: 16px; }
+.card.ticket-edit { flex-wrap: wrap; }
+.card.ticket-edit > input { flex: 1 1 100%; }
+.ticket-edit .mini { flex: 1 1 110px; }
