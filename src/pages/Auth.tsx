@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { GOOGLE_ENABLED, errText, isSharedDevice, setSharedDevice, supabase } from "../lib/supabase";
+import { rpc as rpcCall } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { Brand, Icon, Logo, toast } from "../components/ui";
 import { ChatMock } from "./Landing";
@@ -55,6 +56,8 @@ export default function Auth() {
         const { error } = await supabase.auth.signInWithPassword({ email: em, password });
         if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong email or password" : error.message);
       }
+      // label this device in "Signed-in devices" (best effort)
+      rpcCall("tag_session", { _shared: mode === "signin" && shared }).catch(() => {});
       nav(next, { replace: true });
     } catch (err) {
       toast(errText(err), "err");

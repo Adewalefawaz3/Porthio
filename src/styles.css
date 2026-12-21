@@ -854,3 +854,11 @@ button.choice-card.on svg { color: var(--primary); }
 .card.ticket-edit { flex-wrap: wrap; }
 .card.ticket-edit > input { flex: 1 1 100%; }
 .ticket-edit .mini { flex: 1 1 110px; }
+
+/* devices + order summary */
+.device-row { align-items: flex-start; }
+.device-row .grow { gap: 1px; }
+.device-row .btn { align-self: center; }
+.order-sum { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.os-total { border-top: 1px dashed var(--border); padding-top: 10px; font-size: 1.05rem; }
+.os-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: .9rem; }

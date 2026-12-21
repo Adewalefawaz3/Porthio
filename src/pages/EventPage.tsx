@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import EventCover from "../components/EventCover";
-import { Avatar, Icon, ReportSheet, Spinner, toast } from "../components/ui";
+import { Avatar, Icon, ReportSheet, Sheet, Spinner, toast } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { naira, shareOrCopy } from "../lib/util";
@@ -74,8 +74,10 @@ export default function EventPage() {
   const available = types.filter(open);
   const from = available.length ? Math.min(...available.map((t) => t.price_kobo)) : null;
 
-  async function get(t: any) {
+  const [confirmT, setConfirmT] = useState<any>(null);
+  async function get(t: any, confirmed = false) {
     if (!session) return login();
+    if (t.price_kobo > 0 && !confirmed) { setConfirmT(t); return; }
     setBusy(t.id);
     try {
       if (t.price_kobo === 0) {
@@ -185,6 +187,24 @@ export default function EventPage() {
         </div>
       )}
       <ReportSheet target={report} onClose={() => setReport(null)} />
+      <Sheet open={!!confirmT} title="Order summary" onClose={() => setConfirmT(null)}>
+        {confirmT && (
+          <div className="stack">
+            <div className="order-sum">
+              <div className="row between"><span><strong>{confirmT.name}</strong><small className="muted block">{e.title}</small></span><b>{naira(confirmT.price_kobo)}</b></div>
+              <div className="row between muted small"><span>Booking fee</span><span>₦0 (paid by organiser)</span></div>
+              <div className="row between os-total"><strong>Total</strong><strong>{naira(confirmT.price_kobo)}</strong></div>
+            </div>
+            <ul className="os-rules">
+              <li>One ticket, sent to your <strong>Tickets</strong> tab as a QR pass with a backup code.</li>
+              <li>Your ticket is issued only after Paystack confirms the payment. If it takes a minute, it will still appear.</li>
+              <li>Refunds and changes are handled by the organiser, <strong>{d.organizer_name}</strong>. If the event is cancelled, you'll see it on your ticket.</li>
+            </ul>
+            <button className="btn primary lg block" disabled={!!busy} onClick={() => { const t = confirmT; setConfirmT(null); get(t, true); }}>{busy ? "Opening Paystack…" : `Pay ${naira(confirmT.price_kobo)} with Paystack`}</button>
+            <small className="muted center">You'll pay on Paystack's secure page. Porthio never sees your card details.</small>
+          </div>
+        )}
+      </Sheet>
     </Shell>
   );
 }

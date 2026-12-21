@@ -103,7 +103,7 @@ export default function Me() {
         <div className="menu">
           <small className="menu-label">Account</small>
           {hasPassword && !isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Change password" />}
-          <Row onClick={async () => { const { error } = await supabase.auth.signOut({ scope: "others" }); toast(error ? errText(error) : "Signed out of all other devices", error ? "err" : "ok"); }} icon="shield" tone="t-blue" title="Sign out other devices" sub="If you used a café or friend's computer" />
+          <Row to="/me/devices" icon="phone" tone="t-blue" title="Signed-in devices" sub="See where you're signed in and sign out any device" />
           {isAdmin && <Row to="/admin" icon="flag" tone="t-red" title="Admin: reports" />}
           <Row onClick={signOut} icon="logout" tone="t-red" title="Sign out" right={<span />} />
         </div>
