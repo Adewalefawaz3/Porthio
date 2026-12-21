@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon, Spinner, toast } from "../components/ui";
+import EventCover from "../components/EventCover";
 import { errText, posterUrl, rpc } from "../lib/supabase";
 import { dateTime, naira, shareOrCopy } from "../lib/util";
 
-type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; organizer_name: string; min_price: number | null; has_free: boolean; sold_out: boolean };
+type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name: string; min_price: number | null; has_free: boolean; sold_out: boolean };
 
 /** Full-screen, swipe-up event feed (one event per screen). */
 export default function Feed() {
@@ -25,7 +26,7 @@ export default function Feed() {
         const price = e.min_price == null ? "" : e.has_free ? "Free" : naira(e.min_price);
         return (
           <section key={e.id} className="feed-item">
-            {img ? <img className="feed-bg" src={img} alt="" loading="lazy" /> : <div className="feed-bg ph">{e.title.slice(0, 1)}</div>}
+            <div className="feed-bg"><EventCover title={e.title} poster={e.poster_path} category={e.category} big /></div>
             <div className="feed-shade" />
             <div className="feed-side">
               <button aria-label="Share" onClick={async () => { if ((await shareOrCopy(e.title, `${location.origin}/e/${e.id}`)) === "copied") toast("Link copied"); }}><Icon name="share" size={24} /><small>Share</small></button>

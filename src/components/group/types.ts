@@ -1,7 +1,7 @@
 export type Member = { user_id: string; display_name: string; school: string | null; role: "owner" | "admin" | "member"; joined_at: string; avatar_path?: string | null };
 export type Group = {
   id: string; name: string; description: string | null; owner_id: string; join_mode: "auto" | "approval"; joining_paused: boolean;
-  posting: "everyone" | "admins"; slow_mode_s: number; invite_code: string; created_at: string; avatar_path?: string | null;
+  posting: "everyone" | "admins"; slow_mode_s: number; invite_code: string; created_at: string; avatar_path?: string | null; visibility?: "private" | "public"; category?: string | null;
 };
 export type Msg = {
   id: number; group_id: string; user_id: string; client_id: string; kind: "text" | "announcement" | "voice" | "file" | "poll"; poll_id?: string | null;

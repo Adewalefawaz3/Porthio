@@ -6,14 +6,15 @@ import { useAuth } from "../lib/auth";
 
 const NAV = [
   { to: "/chats", label: "Chats", icon: "chat" },
+  { to: "/explore", label: "Explore", icon: "compass" },
   { to: "/events", label: "Events", icon: "calendar" },
   { to: "/tickets", label: "Tickets", icon: "ticket" },
-  { to: "/me", label: "Me", icon: "user" },
+  { to: "/me", label: "Profile", icon: "user" },
 ];
 
 function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items = [
-    { to: "/chats/new", icon: "users", title: "New group", text: "Start a group and share one invite link", tone: "t-orange" },
+    { to: "/chats/new", icon: "users", title: "New group or community", text: "Start a space and share one invite link", tone: "t-orange" },
     { to: "/join", icon: "link", title: "Join a group", text: "Paste a link or type a 6-8 letter code", tone: "t-blue" },
     { to: "/events/new", icon: "ticket", title: "Create an event", text: "Event page with free or paid tickets", tone: "t-pink" },
   ];
@@ -49,15 +50,12 @@ export function Shell({ children, hideNav }: { children: ReactNode; hideNav?: bo
       <main className="main">{children}</main>
       {session && !hideNav && (
         <nav className="bottom-nav" aria-label="Main">
-          {NAV.slice(0, 2).map((n) => (
-            <NavLink key={n.to} to={n.to}><Icon name={n.icon} size={22} /><span>{n.label}</span></NavLink>
-          ))}
-          <button className="nav-create" onClick={() => setCreate(true)} aria-label="Create"><Icon name="plus" size={24} /></button>
-          {NAV.slice(2).map((n) => (
+          {NAV.map((n) => (
             <NavLink key={n.to} to={n.to}><Icon name={n.icon} size={22} /><span>{n.label}</span></NavLink>
           ))}
         </nav>
       )}
+      {session && !hideNav && <button className="fab" onClick={() => setCreate(true)} aria-label="Create: new group, join or event"><Icon name="plus" size={26} /></button>}
       {session && <CreateSheet open={create} onClose={() => setCreate(false)} />}
     </div>
   );

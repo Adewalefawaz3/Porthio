@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
+import EventCover from "../components/EventCover";
 import { Avatar, Icon, ReportSheet, Spinner, toast } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -120,7 +121,7 @@ export default function EventPage() {
       <article className="page narrow event-page with-buybar">
         <div className="ev-hero">
           <DateRail iso={e.starts_at} />
-          <div className="ev-poster">{img ? <img src={img} alt={`Poster for ${e.title}`} /> : <span>{e.title.slice(0, 1)}</span>}</div>
+          <div className="ev-poster"><EventCover title={e.title} poster={e.poster_path} category={e.category} big /></div>
         </div>
 
         {e.status === "cancelled" && <div className="notice err">This event was cancelled.</div>}

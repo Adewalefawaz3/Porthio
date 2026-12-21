@@ -67,7 +67,7 @@ export default function Me() {
 
   return (
     <Shell>
-      <PageHead title="Me" />
+      <PageHead title="Profile" />
       <div className="page narrow stack">
         <div className="profile-card">
           <button className="pc-photo" onClick={() => photoRef.current?.click()} aria-label="Change profile photo" disabled={busy}>

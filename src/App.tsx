@@ -15,6 +15,8 @@ const JoinPreview = lazy(() => import("./pages/Join").then((m) => ({ default: m.
 const Group = lazy(() => import("./pages/Group"));
 const Events = lazy(() => import("./pages/Events"));
 const Feed = lazy(() => import("./pages/Feed"));
+const Explore = lazy(() => import("./pages/Explore"));
+const Info = lazy(() => import("./pages/InfoPages"));
 const EventForm = lazy(() => import("./pages/EventForm"));
 const EventPage = lazy(() => import("./pages/EventPage"));
 const Manage = lazy(() => import("./pages/Manage"));
@@ -41,6 +43,12 @@ export default function App() {
             <Route path="/j/:code" element={<JoinPreview />} />
             <Route path="/events" element={<Events />} />
             <Route path="/events/feed" element={<Feed />} />
+            <Route path="/explore" element={<Explore />} />
+            <Route path="/about" element={<Info page="about" />} />
+            <Route path="/help" element={<Info page="help" />} />
+            <Route path="/privacy" element={<Info page="privacy" />} />
+            <Route path="/terms" element={<Info page="terms" />} />
+            <Route path="/guidelines" element={<Info page="guidelines" />} />
             <Route path="/e/:id" element={<EventPage />} />
             <Route path="/chats" element={<P><Chats /></P>} />
             <Route path="/chats/new" element={<P><NewGroup /></P>} />

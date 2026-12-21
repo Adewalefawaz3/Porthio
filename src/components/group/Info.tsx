@@ -9,6 +9,7 @@ import { FileChip } from "./Chat";
 import Schedule from "./Schedule";
 import { PollCard, usePolls } from "./PollKit";
 import type { Ctx, Member, Msg } from "./types";
+import { GROUP_CATS, groupCat } from "../../lib/categories";
 
 export type InfoTab = "members" | "media" | "settings";
 
@@ -293,7 +294,8 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(g.name);
   const [desc, setDesc] = useState(g.description || "");
-  const [pick, setPick] = useState<null | "posting" | "slow">(null);
+  const [pick, setPick] = useState<null | "posting" | "slow" | "cat">(null);
+  const [deleting, setDeleting] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [report, setReport] = useState<{ type: "group"; id: string } | null>(null);
   const admins = [...ctx.members.values()].filter((m) => m.role !== "member").map((m) => (m.user_id === ctx.me ? "You" : m.display_name));
@@ -331,6 +333,19 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
         <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="link" size={18} /></span><span className="grow"><strong>Invite link and QR code</strong></span><Icon name="chevron" size={16} /></button>
       </div>
       <div className="menu">
+        <small className="menu-label">Discovery</small>
+        <button className="menu-row" disabled={!admin} onClick={() => save({ _visibility: g.visibility === "public" ? "private" : "public" }, g.visibility === "public" ? "Hidden from Explore" : "Now listed in Explore")}>
+          <span className="tile t-purple"><Icon name="compass" size={18} /></span>
+          <span className="grow"><strong>Show in Explore</strong><small className="muted">{g.visibility === "public" ? "On: anyone can find this group (members and messages stay private)" : "Off: only people with your invite link can find it"}</small></span>
+          {admin ? <Toggle on={g.visibility === "public"} /> : <span className="muted small">{g.visibility === "public" ? "On" : "Off"}</span>}
+        </button>
+        <button className="menu-row" disabled={!admin} onClick={() => setPick("cat")}>
+          <span className="tile t-gray"><Icon name="sparkle" size={18} /></span>
+          <span className="grow"><strong>Category</strong><small className="muted">Helps people find you in Explore</small></span>
+          <span className="muted small">{groupCat(g.category)?.label.split(" &")[0] || "None"}</span>{admin && <Icon name="chevron" size={16} />}
+        </button>
+      </div>
+      <div className="menu">
         <small className="menu-label">Messaging</small>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Who can send messages</strong></span><span className="muted small">{g.posting === "everyone" ? "Everyone" : "Only admins"}</span>{admin && <Icon name="chevron" size={16} />}</button>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("slow")}><span className="tile t-purple"><Icon name="clock" size={18} /></span><span className="grow"><strong>Slow mode</strong><small className="muted">Limits how often each member can send</small></span><span className="muted small">{slowLabel(g.slow_mode_s)}</span>{admin && <Icon name="chevron" size={16} />}</button>
@@ -347,10 +362,10 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
         <div className="menu danger-zone">
           <small className="menu-label">Delete group</small>
           <div className="stack" style={{ padding: "4px 10px 10px" }}>
-            <small className="muted">This removes the group and its messages for everyone. Type the group name to confirm.</small>
+            <small className="muted">Everyone loses access to this group, its messages and files, and the invite link stops working. This can't be undone from the app. Only the owner can do this. Type the group name to confirm.</small>
             <input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={g.name} />
-            <button className="btn danger" disabled={confirmName.trim() !== g.name}
-              onClick={async () => { try { await rpc("delete_group", { _group: g.id, _confirm_name: confirmName }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); } }}>Delete group</button>
+            <button className="btn danger" disabled={confirmName.trim() !== g.name || deleting}
+              onClick={async () => { if (!confirm(`Delete "${g.name}" for everyone?`)) return; setDeleting(true); try { await rpc("delete_group", { _group: g.id, _confirm_name: confirmName }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); setDeleting(false); } }}>{deleting ? "Deleting..." : "Delete group"}</button>
           </div>
         </div>
       )}
@@ -367,6 +382,13 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
         <div className="menu">
           {[["everyone", "Everyone", "All members can chat"], ["admins", "Only admins", "Good for announcement-only groups"]].map(([v, l, d]) => (
             <button key={v} className="menu-row" onClick={() => { save({ _posting: v }); setPick(null); }}><span className="grow"><strong>{l}</strong><small className="muted">{d}</small></span>{g.posting === v && <Icon name="check" size={18} />}</button>
+          ))}
+        </div>
+      </Sheet>
+      <Sheet open={pick === "cat"} title="Category" onClose={() => setPick(null)}>
+        <div className="menu">
+          {GROUP_CATS.map((c) => (
+            <button key={c.id} className="menu-row" onClick={() => { save({ _category: c.id }); setPick(null); }}><span className="grow"><strong>{c.icon} {c.label}</strong></span>{g.category === c.id && <Icon name="check" size={18} />}</button>
           ))}
         </div>
       </Sheet>

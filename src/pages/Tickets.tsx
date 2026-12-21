@@ -28,7 +28,7 @@ export default function Tickets() {
       <div className="page">
         {error && <ErrorBox error={error} />}
         {!rows && !error && <Spinner />}
-        {rows && rows.length === 0 && <Empty title="No tickets yet" text="Tickets you get or buy appear here with a QR code for the door." action={<Link className="btn primary" to="/events">Find events</Link>} />}
+        {rows && rows.length === 0 && <Empty title="Your next experience starts here" text="Your event tickets will appear here. Find an event, register or buy a ticket, and keep your QR pass ready for check-in." action={<Link className="btn primary" to="/events">Discover events</Link>} />}
         {upcoming.length > 0 && <h2>Upcoming</h2>}
         <div className="stack">{upcoming.map((t) => <Row key={t.id} t={t} />)}</div>
         {past.length > 0 && <h2>Past</h2>}

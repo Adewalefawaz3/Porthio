@@ -5,6 +5,9 @@ import { Icon, Spinner, toast } from "../components/ui";
 import { PAYMENTS_ENABLED, errText, posterUrl, supabase } from "../lib/supabase";
 import { fromLocalInput, naira, toLocalInput } from "../lib/util";
 import { BoardingPass, DateRail, mapsUrl } from "./EventPage";
+import EventCover from "../components/EventCover";
+import { EVENT_CATS } from "../lib/categories";
+import { shrinkImage } from "../lib/image";
 
 type TT = { id?: string; name: string; price: string; quantity: string };
 
@@ -13,7 +16,7 @@ export default function EventForm() {
   const nav = useNavigate();
   const editing = !!id;
   const [loading, setLoading] = useState(editing);
-  const [f, setF] = useState({ title: "", description: "", venue: "", school: "", starts: "", ends: "", visibility: "public", poster_path: "" as string | null });
+  const [f, setF] = useState({ title: "", description: "", venue: "", school: "", starts: "", ends: "", visibility: "public", poster_path: "" as string | null, category: "" });
   const [types, setTypes] = useState<TT[]>([{ name: "Free entry", price: "0", quantity: "100" }]);
   const [poster, setPoster] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,7 +27,7 @@ export default function EventForm() {
     (async () => {
       const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle();
       if (!e) { toast("Event not found", "err"); return nav("/events"); }
-      setF({ title: e.title, description: e.description || "", venue: e.venue || "", school: e.school || "", starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at), visibility: e.visibility, poster_path: e.poster_path });
+      setF({ title: e.title, description: e.description || "", venue: e.venue || "", school: e.school || "", starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at), visibility: e.visibility, poster_path: e.poster_path, category: e.category || "" });
       setLoading(false);
     })();
   }, [id, nav]);
@@ -37,7 +40,7 @@ export default function EventForm() {
     setBusy(true);
     try {
       const row = { title: f.title.trim(), description: f.description.trim() || null, venue: f.venue.trim() || null, school: f.school.trim() || null,
-        starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), visibility: f.visibility };
+        starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), visibility: f.visibility, category: f.category || null };
       let eventId = id;
       if (editing) {
         const { error } = await supabase.from("events").update(row).eq("id", id!);
@@ -53,9 +56,10 @@ export default function EventForm() {
         if (tt.length) { const { error: e2 } = await supabase.from("ticket_types").insert(tt); if (e2) throw e2; }
       }
       if (poster && eventId) {
-        const ext = poster.type === "image/png" ? "png" : poster.type === "image/webp" ? "webp" : "jpg";
-        const path = `${eventId}/poster-${Date.now()}.${ext}`;
-        const { error: up } = await supabase.storage.from("event-posters").upload(path, poster, { contentType: poster.type, upsert: true });
+        let blob: Blob = poster; let type = poster.type;
+        try { blob = await shrinkImage(poster, 1600, 0.85); type = "image/jpeg"; } catch { /* upload original */ }
+        const path = `${eventId}/poster-${Date.now()}.${type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg"}`;
+        const { error: up } = await supabase.storage.from("event-posters").upload(path, blob, { contentType: type, upsert: false, cacheControl: "31536000" });
         if (up) toast("Event saved, but the poster failed: " + up.message, "err");
         else await supabase.from("events").update({ poster_path: path }).eq("id", eventId);
       }
@@ -95,6 +99,11 @@ export default function EventForm() {
           </label>
           <label className="field"><span>Event name</span><input value={f.title} onChange={set("title")} maxLength={120} placeholder="e.g. Freshers' Night 2027" required autoFocus /></label>
           <label className="field"><span>Description</span><textarea rows={5} value={f.description} onChange={set("description")} maxLength={4000} placeholder="What should people expect? Dress code, lineup, what to bring..." /></label>
+          <div className="field"><span>Category</span>
+            <div className="chips wrap-chips">
+              {EVENT_CATS.map((c) => <button type="button" key={c.id} className={"chip" + (f.category === c.id ? " on" : "")} onClick={() => setF({ ...f, category: c.id })}>{c.icon} {c.label}</button>)}
+            </div>
+          </div>
           <div className="field"><span>Who can find it</span>
             <div className="choice-grid">
               <button type="button" className={"choice-card" + (f.visibility === "public" ? " on" : "")} onClick={() => setF({ ...f, visibility: "public" })}><Icon name="search" /><strong>Public</strong><small>Listed in Discover</small></button>
@@ -132,7 +141,7 @@ export default function EventForm() {
           <div className="review">
             <div className="ev-hero">
               {f.starts && <DateRail iso={fromLocalInput(f.starts)} />}
-              <div className="ev-poster">{img ? <img src={img} alt="" /> : <span>{(f.title || "?").slice(0, 1)}</span>}</div>
+              <div className="ev-poster">{img ? <img src={img} alt="" /> : <EventCover title={f.title || "Your event"} category={f.category} big />}</div>
             </div>
             <h1 className="ev-title">{f.title}</h1>
             {f.starts && f.ends && <BoardingPass start={fromLocalInput(f.starts)} end={fromLocalInput(f.ends)} venue={f.venue || null} school={f.school || null} />}

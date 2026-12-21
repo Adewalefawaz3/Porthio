@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
+import EventCover from "../components/EventCover";
+import { EVENT_CATS } from "../lib/categories";
 import { Empty, ErrorBox, Icon, Spinner, Tabs } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { dateTime, naira } from "../lib/util";
 
-type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string };
+type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string };
 
 const dd = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", ...o }).format(new Date(iso));
 
@@ -16,7 +18,7 @@ export function EventCard({ e }: { e: Ev }) {
   return (
     <Link to={`/e/${e.id}`} className="event-card">
       <div className="poster">
-        {img ? <img src={img} alt="" loading="lazy" /> : <span>{e.title.slice(0, 1)}</span>}
+        <EventCover title={e.title} poster={e.poster_path} category={e.category} />
         <span className="date-chip"><b>{dd(e.starts_at, { day: "numeric" })}</b>{dd(e.starts_at, { month: "short" })}</span>
         {price && <span className="price-chip">{price}</span>}
       </div>
@@ -42,6 +44,7 @@ export default function Events() {
   const [q, setQ] = useState("");
   const [school, setSchool] = useState("");
   const [price, setPrice] = useState("all");
+  const [cat, setCat] = useState("");
   const [rows, setRows] = useState<Ev[] | null>(null);
   const [error, setError] = useState("");
 
@@ -49,16 +52,16 @@ export default function Events() {
     setRows(null); setError("");
     const t = setTimeout(async () => {
       try {
-        if (tab === "discover") setRows(await rpc<Ev[]>("discover_events", { _q: q.trim() || null, _school: school.trim() || null, _price: price }));
+        if (tab === "discover") setRows(await rpc<Ev[]>("discover_events", { _q: q.trim() || null, _school: school.trim() || null, _price: price, _category: cat || null }));
         else if (tab === "saved") {
-          const { data, error } = await supabase.from("event_saves").select("events(id,title,starts_at,venue,school,poster_path,status)").order("created_at", { ascending: false });
+          const { data, error } = await supabase.from("event_saves").select("events(id,title,starts_at,venue,school,poster_path,status,category)").order("created_at", { ascending: false });
           if (error) throw error;
           setRows((data || []).map((r: any) => r.events).filter(Boolean));
         } else setRows(await rpc<Ev[]>("my_managed_events"));
       } catch (e) { setError(errText(e)); }
     }, 250);
     return () => clearTimeout(t);
-  }, [tab, q, school, price]);
+  }, [tab, q, school, price, cat]);
 
   return (
     <Shell>
@@ -74,9 +77,13 @@ export default function Events() {
                 <option value="all">All</option><option value="free">Free</option><option value="paid">Paid</option>
               </select>
             </div>
+            <div className="chips">
+              <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>All</button>
+              {EVENT_CATS.map((c) => <button key={c.id} className={"chip" + (cat === c.id ? " on" : "")} onClick={() => setCat(cat === c.id ? "" : c.id)}>{c.icon} {c.label.split(" &")[0]}</button>)}
+            </div>
           </div>
         )}
-        {tab === "discover" && rows && rows.length > 0 && !q && !school && price === "all" && (
+        {tab === "discover" && rows && rows.length > 0 && !q && !school && price === "all" && !cat && (
           <>
             <div className="section-head"><h2>Featured</h2><Link to="/events/feed" className="link"><Icon name="feed" size={16} /> Swipe view</Link></div>
             <div className="featured">
@@ -84,7 +91,7 @@ export default function Events() {
                 const img = posterUrl(e.poster_path);
                 return (
                   <Link key={e.id} to={`/e/${e.id}`} className="feat-card">
-                    {img ? <img src={img} alt="" /> : <span className="feat-ph">{e.title.slice(0, 1)}</span>}
+                    <EventCover title={e.title} poster={e.poster_path} category={e.category} big />
                     <span className="feat-info"><small>{dateTime(e.starts_at)}</small><strong>{e.title}</strong><small>{e.venue || e.school || ""}</small></span>
                   </Link>
                 );
