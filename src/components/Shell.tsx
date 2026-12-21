@@ -14,8 +14,9 @@ const NAV = [
 
 function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items = [
-    { to: "/chats/new", icon: "users", title: "New group or community", text: "Start a space and share one invite link", tone: "t-orange" },
-    { to: "/join", icon: "link", title: "Join a group", text: "Paste a link or type a 6-8 letter code", tone: "t-blue" },
+    { to: "/communities/new", icon: "compass", title: "New community", text: "A bigger space with members, admins and several rooms", tone: "t-purple" },
+    { to: "/chats/new", icon: "users", title: "New group", text: "A chat for a specific set of people", tone: "t-orange" },
+    { to: "/join", icon: "link", title: "Join with a link or code", text: "For a group someone invited you to", tone: "t-blue" },
     { to: "/events/new", icon: "ticket", title: "Create an event", text: "Event page with free or paid tickets", tone: "t-pink" },
   ];
   return (

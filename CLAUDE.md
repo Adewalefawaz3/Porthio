@@ -5,6 +5,7 @@ Porthio is a browser-first campus group chat + event tickets app.
 - Backend: Supabase. The whole database is `supabase/schema.sql` (run ONCE on a fresh project).
 - Paystack edge functions are in `supabase/functions/` (deploy with `--no-verify-jwt`).
 - Hosting: Cloudflare Workers static assets (`wrangler.jsonc`, SPA fallback). Deploy command: `npx wrangler deploy`. Do not add a `_redirects` file (Workers reject `/* /index.html 200`).
+- Communities vs groups: a COMMUNITY (`communities` table) is a bigger space with members, admins and several ROOMS. A room is a row in `groups` with `community_id` set (`room_access` open/private, `auto_join`, `posting`). Groups with no `community_id` are standalone chats. Community admins are admins of every room. Explore lists public communities only.
 - README.md is the human setup guide. Follow it for any setup or deploy task.
 
 Rules

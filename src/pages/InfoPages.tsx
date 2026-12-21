@@ -33,7 +33,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <ul>
         <li><strong>Join a group:</strong> open the invite link someone shared, or tap <em>Chats → link icon</em> and type the code.</li>
         <li><strong>Start a group:</strong> tap <em>+</em> then <em>New group</em>. Choose whether an admin approves new members or everyone is auto-accepted.</li>
-        <li><strong>Find communities:</strong> open <em>Explore</em>. Only groups whose admins chose "Show in Explore" appear there.</li>
+        <li><strong>Find communities:</strong> open <em>Explore</em>. A community is a bigger space with several rooms (like General, Announcements and Academics). Only public communities appear there; groups stay private chats you join by link.</li>
         <li><strong>Get a ticket:</strong> open an event and tap <em>Get ticket</em>. Your QR pass is in <em>Tickets</em>.</li>
       </ul>
       <h2>Common questions</h2>

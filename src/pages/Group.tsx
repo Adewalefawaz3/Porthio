@@ -53,6 +53,11 @@ export default function Group() {
   const setInfo = (t: InfoTab | null) => { const p = new URLSearchParams(params); if (t) p.set("info", t); else p.delete("info"); setParams(p, { replace: true }); };
   const refresh = () => { loadGroup(); loadMembers(); loadRequests(); };
 
+  const [commName, setCommName] = useState("");
+  useEffect(() => {
+    if (!group?.community_id) return;
+    supabase.from("communities").select("name").eq("id", group.community_id).maybeSingle().then(({ data }) => setCommName(data?.name || ""));
+  }, [group?.community_id]);
   const voice = useVoiceRoom(id, me, profile?.display_name || "Member", profile?.avatar_path || null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   async function startVoice() {
@@ -76,11 +81,11 @@ export default function Group() {
     <Shell hideNav>
       <div className="group-page">
         <header className="group-head">
-          <Link to="/chats" className="icon-btn" aria-label="Back"><Icon name="back" /></Link>
+          <Link to={group.community_id ? `/c/${group.community_id}` : "/chats"} className="icon-btn" aria-label="Back"><Icon name="back" /></Link>
           <button className="group-title" onClick={() => setInfo("members")}>
             <Avatar name={group.name} seed={group.id} path={group.avatar_path} size={40} />
-            <span className="grow"><strong className="ellipsis">{group.name}</strong>
-              <small className="muted ellipsis">{inCall ? `🔊 ${inCall} in voice chat` : `${members.size} ${members.size === 1 ? "member" : "members"}`}</small></span>
+            <span className="grow"><strong className="ellipsis">{group.community_id ? "# " : ""}{group.name}</strong>
+              <small className="muted ellipsis">{inCall ? `🔊 ${inCall} in voice chat` : group.community_id ? `${commName || "Community"} · ${members.size} in room` : `${members.size} ${members.size === 1 ? "member" : "members"}`}</small></span>
           </button>
           <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice call" title="Voice call"><Icon name="phone" /></button>
           <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "members" : "members")} aria-label="Group info">

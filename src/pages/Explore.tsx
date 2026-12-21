@@ -8,7 +8,7 @@ import { errText, rpc } from "../lib/supabase";
 import { GROUP_CATS, groupCat } from "../lib/categories";
 import { dateTime, naira } from "../lib/util";
 
-type Comm = { id: string; name: string; description: string | null; avatar_path: string | null; category: string | null; member_count: number; join_mode: string; joining_paused: boolean; is_member: boolean; has_request: boolean };
+type Comm = { id: string; name: string; description: string | null; avatar_path: string | null; category: string | null; member_count: number; room_count: number; join_mode: string; joining_paused: boolean; is_member: boolean; has_request: boolean };
 type Ev = { id: string; title: string; starts_at: string; venue: string | null; poster_path: string | null; category: string | null; min_price: number | null; has_free: boolean };
 
 /** Explore: public communities and upcoming events. Private groups never appear here. */
@@ -23,7 +23,7 @@ export default function Explore() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      rpc<Comm[]>("explore_groups", { _q: q.trim() || null, _category: cat || null }).then(setComms).catch(() => setComms([]));
+      rpc<Comm[]>("explore_communities", { _q: q.trim() || null, _category: cat || null }).then(setComms).catch(() => setComms([]));
       rpc<Ev[]>("discover_events", { _q: q.trim() || null, _limit: 10 }).then(setEvents).catch(() => setEvents([]));
     }, 250);
     return () => clearTimeout(t);
@@ -31,11 +31,11 @@ export default function Explore() {
 
   async function join(c: Comm) {
     if (!session) return nav(`/auth?mode=signup&next=/explore`);
-    if (c.is_member) return nav(`/g/${c.id}`);
+    if (c.is_member) return nav(`/c/${c.id}`);
     setBusy(c.id);
     try {
-      const r = await rpc<{ status: string; group_id: string }>("join_public_group", { _group: c.id });
-      if (r.status === "member") { toast(`Welcome to ${c.name}!`, "ok"); nav(`/g/${c.id}`); }
+      const r = await rpc<{ status: string }>("join_community", { _id: c.id });
+      if (r.status === "member") { toast(`Welcome to ${c.name}!`, "ok"); nav(`/c/${c.id}`); }
       else { toast("Request sent. An admin will approve you soon.", "ok"); setComms((x) => x && x.map((i) => i.id === c.id ? { ...i, has_request: true } : i)); }
     } catch (e) { toast(errText(e), "err"); }
     setBusy(null);
@@ -63,7 +63,7 @@ export default function Explore() {
           </>
         )}
 
-        <div className="section-head"><h2>Communities</h2>{session && <Link to="/chats/new" className="link"><Icon name="plus" size={16} /> Create</Link>}</div>
+        <div className="section-head"><h2>Communities</h2>{session && <Link to="/communities/new" className="link"><Icon name="plus" size={16} /> Create</Link>}</div>
         <div className="chips" style={{ marginBottom: 12 }}>
           <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>All</button>
           {GROUP_CATS.map((c) => <button key={c.id} className={"chip" + (cat === c.id ? " on" : "")} onClick={() => setCat(cat === c.id ? "" : c.id)}>{c.icon} {c.label.split(" &")[0]}</button>)}
@@ -71,18 +71,18 @@ export default function Explore() {
         {!comms && <Spinner />}
         {comms && comms.length === 0 && (
           <Empty title={q || cat ? "No communities match" : "No public communities yet"}
-            text="Admins can list their group here from Group info → Settings → Show in Explore."
-            action={session ? <Link className="btn primary" to="/chats/new">Start a community</Link> : undefined} />
+            text="Start one for your school, department, club or interest. Public communities show up here."
+            action={session ? <Link className="btn primary" to="/communities/new">Start a community</Link> : undefined} />
         )}
         <div className="comm-grid">
           {comms?.map((c) => {
             const gc = groupCat(c.category);
             return (
               <div key={c.id} className="comm-card">
-                <div className="cc-top">
+                <Link to={`/c/${c.id}`} className="cc-top">
                   <Avatar name={c.name} seed={c.id} path={c.avatar_path} size={52} />
-                  <span className="grow"><strong className="ellipsis">{c.name}</strong><small className="muted">{c.member_count} {c.member_count === 1 ? "member" : "members"}{gc ? ` · ${gc.icon} ${gc.label.split(" &")[0]}` : ""}</small></span>
-                </div>
+                  <span className="grow"><strong className="ellipsis">{c.name}</strong><small className="muted">{c.member_count} {c.member_count === 1 ? "member" : "members"} · {c.room_count} {c.room_count === 1 ? "room" : "rooms"}{gc ? ` · ${gc.icon} ${gc.label.split(" &")[0]}` : ""}</small></span>
+                </Link>
                 {c.description && <p className="cc-desc">{c.description}</p>}
                 <button className={"btn sm block " + (c.is_member ? "" : c.has_request ? "" : "primary")} disabled={busy === c.id || (c.has_request && !c.is_member) || (c.joining_paused && !c.is_member)} onClick={() => join(c)}>
                   {c.is_member ? "Open" : c.has_request ? "Request sent" : c.joining_paused ? "Joining paused" : c.join_mode === "auto" ? "Join" : "Request to join"}

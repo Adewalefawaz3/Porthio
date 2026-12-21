@@ -28,6 +28,9 @@ const Me = lazy(() => import("./pages/Me"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Promote = lazy(() => import("./pages/Promote"));
 const Devices = lazy(() => import("./pages/Devices"));
+const Community = lazy(() => import("./pages/Community"));
+const NewCommunity = lazy(() => import("./pages/NewCommunity"));
+const CommunityInvite = lazy(() => import("./pages/NewCommunity").then((m) => ({ default: m.CommunityInvite })));
 
 const P = ({ children }: { children: React.ReactNode }) => <RequireAuth>{children}</RequireAuth>;
 
@@ -66,6 +69,9 @@ export default function App() {
             <Route path="/admin" element={<P><Admin /></P>} />
             <Route path="/promote" element={<P><Promote /></P>} />
             <Route path="/me/devices" element={<P><Devices /></P>} />
+            <Route path="/c/:id" element={<Community />} />
+            <Route path="/cj/:code" element={<CommunityInvite />} />
+            <Route path="/communities/new" element={<P><NewCommunity /></P>} />
             <Route path="*" element={<Shell><div className="page narrow center stack"><h2>Page not found</h2><Link className="btn primary" to="/">Go home</Link></div></Shell>} />
           </Routes>
         </Suspense>

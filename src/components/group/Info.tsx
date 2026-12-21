@@ -318,7 +318,13 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
           <button className="menu-row" onClick={() => setEdit(true)}><span className="tile t-gray"><Icon name="edit" size={18} /></span><span className="grow"><strong>Name and description</strong><small className="muted ellipsis">{g.description || "Add a description"}</small></span><Icon name="chevron" size={16} /></button>
         </div>
       )}
-      <div className="menu">
+      {g.community_id && (
+        <div className="menu">
+          <small className="menu-label">Community room</small>
+          <button className="menu-row" onClick={() => nav(`/c/${g.community_id}`)}><span className="tile t-purple"><Icon name="compass" size={18} /></span><span className="grow"><strong>Part of a community</strong><small className="muted">Who can enter and who can post are set by community admins on the community page.</small></span><Icon name="chevron" size={16} /></button>
+        </div>
+      )}
+      {!g.community_id && <div className="menu">
         <small className="menu-label">Joining the group</small>
         <button className="menu-row" disabled={!admin} onClick={() => save({ _join_mode: g.join_mode === "approval" ? "auto" : "approval" }, g.join_mode === "approval" ? "New members will be auto-accepted" : "Admins will approve new members")}>
           <span className="tile t-blue"><Icon name="shield" size={18} /></span>
@@ -331,20 +337,7 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
           {admin ? <Toggle on={g.joining_paused} /> : <span className="muted small">{g.joining_paused ? "On" : "Off"}</span>}
         </button>
         <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="link" size={18} /></span><span className="grow"><strong>Invite link and QR code</strong></span><Icon name="chevron" size={16} /></button>
-      </div>
-      <div className="menu">
-        <small className="menu-label">Discovery</small>
-        <button className="menu-row" disabled={!admin} onClick={() => save({ _visibility: g.visibility === "public" ? "private" : "public" }, g.visibility === "public" ? "Hidden from Explore" : "Now listed in Explore")}>
-          <span className="tile t-purple"><Icon name="compass" size={18} /></span>
-          <span className="grow"><strong>Show in Explore</strong><small className="muted">{g.visibility === "public" ? "On: anyone can find this group (members and messages stay private)" : "Off: only people with your invite link can find it"}</small></span>
-          {admin ? <Toggle on={g.visibility === "public"} /> : <span className="muted small">{g.visibility === "public" ? "On" : "Off"}</span>}
-        </button>
-        <button className="menu-row" disabled={!admin} onClick={() => setPick("cat")}>
-          <span className="tile t-gray"><Icon name="sparkle" size={18} /></span>
-          <span className="grow"><strong>Category</strong><small className="muted">Helps people find you in Explore</small></span>
-          <span className="muted small">{groupCat(g.category)?.label.split(" &")[0] || "None"}</span>{admin && <Icon name="chevron" size={16} />}
-        </button>
-      </div>
+      </div>}
       <div className="menu">
         <small className="menu-label">Messaging</small>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Who can send messages</strong></span><span className="muted small">{g.posting === "everyone" ? "Everyone" : "Only admins"}</span>{admin && <Icon name="chevron" size={16} />}</button>

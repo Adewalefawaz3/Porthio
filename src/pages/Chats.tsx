@@ -5,7 +5,8 @@ import { Avatar, ErrorBox, Icon, Spinner } from "../components/ui";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, clock, dayLabel } from "../lib/util";
 
-type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null };
+type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null; community_id?: string | null; community_name?: string | null };
+type MyComm = { id: string; name: string; avatar_path: string | null; role: string; unread: number; pending_requests: number };
 
 export default function Chats() {
   const [groups, setGroups] = useState<G[] | null>(null);
@@ -37,11 +38,13 @@ export default function Chats() {
     `${g.last_sender ? g.last_sender.split(" ")[0] + ": " : ""}${g.last_kind === "voice" ? "🎤 Voice note" : g.last_kind === "file" ? "📎 File" : g.last_kind === "poll" ? "📊 " + (g.last_body || "Poll") : g.last_body || ""}`;
 
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "admin">("all");
+  const [comms, setComms] = useState<MyComm[]>([]);
+  useEffect(() => { rpc<MyComm[]>("my_communities").then(setComms).catch(() => {}); }, [groups]);
+  const [filter, setFilter] = useState<"all" | "unread" | "groups" | "rooms">("all");
   const unreadCount = (groups || []).filter((g) => g.unread > 0).length;
   const shown = (groups || []).filter((g) =>
     (!q || g.name.toLowerCase().includes(q.toLowerCase())) &&
-    (filter === "all" || (filter === "unread" && g.unread > 0) || (filter === "admin" && g.role !== "member")));
+    (filter === "all" || (filter === "unread" && g.unread > 0) || (filter === "groups" && !g.community_id) || (filter === "rooms" && !!g.community_id)));
   const timeLabel = (iso: string) => {
     const d = new Date(iso); const now = new Date();
     if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -63,10 +66,22 @@ export default function Chats() {
         <div className="chips">
           <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All</button>
           <button className={"chip" + (filter === "unread" ? " on" : "")} onClick={() => setFilter("unread")}>Unread{unreadCount ? <b>{unreadCount}</b> : null}</button>
-          <button className={"chip" + (filter === "admin" ? " on" : "")} onClick={() => setFilter("admin")}>Admin</button>
+          <button className={"chip" + (filter === "groups" ? " on" : "")} onClick={() => setFilter("groups")}>Groups</button>
+          <button className={"chip" + (filter === "rooms" ? " on" : "")} onClick={() => setFilter("rooms")}>Community rooms</button>
         </div>
       </header>
       <div className="page chats-page">
+        <div className="comm-strip-head"><span className="label">Communities</span><Link to="/explore" className="link small">Explore</Link></div>
+        <div className="comm-strip">
+          <Link to="/communities/new" className="cs-item new"><span className="cs-av"><Icon name="plus" size={22} /></span><small>New</small></Link>
+          {comms.map((c) => (
+            <Link key={c.id} to={`/c/${c.id}`} className="cs-item">
+              <span className="cs-av"><Avatar name={c.name} seed={c.id} path={c.avatar_path} size={54} />{(c.unread > 0 || c.pending_requests > 0) && <b className="cs-dot">{c.unread || c.pending_requests}</b>}</span>
+              <small className="ellipsis">{c.name}</small>
+            </Link>
+          ))}
+          {comms.length === 0 && <Link to="/explore" className="cs-hint">Find communities for your school, clubs and interests →</Link>}
+        </div>
         {(todays.length > 0 || upcoming.length > 0) && (
           <div className="today-strip">
             {[...todays, ...upcoming].map((t) => (
@@ -106,7 +121,8 @@ export default function Chats() {
               <Link to={`/g/${g.id}`} className={"chat-row" + (g.unread > 0 ? " unread" : "")}>
                 <Avatar name={g.name} seed={g.id} path={g.avatar_path} size={52} />
                 <span className="grow">
-                  <span className="cr-line"><strong className="ellipsis">{g.name}</strong><small className="cr-time">{timeLabel(g.last_at || g.created_at)}</small></span>
+                  {g.community_name && <small className="cr-comm ellipsis">{g.community_name} ›</small>}
+                  <span className="cr-line"><strong className="ellipsis">{g.community_name ? "# " : ""}{g.name}</strong><small className="cr-time">{timeLabel(g.last_at || g.created_at)}</small></span>
                   <span className="cr-line">
                     <small className="cr-prev ellipsis">{g.last_kind === "announcement" && <b className="accent-text">📣 </b>}{preview(g)}</small>
                     <span className="row gap-xs">
