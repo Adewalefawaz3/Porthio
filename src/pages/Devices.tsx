@@ -13,7 +13,7 @@ export function describeDevice(ua?: string | null) {
   const os = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Mac OS X|Macintosh/.test(u) ? "Mac" : /CrOS/.test(u) ? "Chromebook" : /Linux/.test(u) ? "Linux" : "Unknown device";
   const br = /EdgA?\//.test(u) ? "Edge" : /OPR\/|Opera/.test(u) ? "Opera" : /SamsungBrowser/.test(u) ? "Samsung Internet" : /UCBrowser/.test(u) ? "UC Browser" : /Firefox|FxiOS/.test(u) ? "Firefox" : /CriOS|Chrome/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : u ? "Browser" : "";
   const phone = /iPhone|Android.*Mobile/.test(u);
-  return { name: br ? `${br} on ${os}` : os, icon: phone || /iPad|Android/.test(u) ? "phone" : "file" };
+  return { name: br ? `${br} on ${os}` : os, icon: phone || /iPad|Android/.test(u) ? "phone" : "laptop" };
 }
 
 export default function Devices() {

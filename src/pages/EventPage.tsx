@@ -58,6 +58,7 @@ export default function EventPage() {
   const nav = useNavigate();
   const [d, setD] = useState<any>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmT, setConfirmT] = useState<any>(null);
   const [report, setReport] = useState<{ type: "event"; id: string } | null>(null);
   const ticketsRef = useRef<HTMLDivElement>(null);
   const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
@@ -74,7 +75,6 @@ export default function EventPage() {
   const available = types.filter(open);
   const from = available.length ? Math.min(...available.map((t) => t.price_kobo)) : null;
 
-  const [confirmT, setConfirmT] = useState<any>(null);
   async function get(t: any, confirmed = false) {
     if (!session) return login();
     if (t.price_kobo > 0 && !confirmed) { setConfirmT(t); return; }
