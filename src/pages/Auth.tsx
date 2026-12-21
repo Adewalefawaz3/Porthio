@@ -42,7 +42,7 @@ export default function Auth() {
         return;
       }
       if (password.length < 8) throw new Error("Use a password of at least 8 characters");
-      setSharedDevice(shared);
+      setSharedDevice(mode === "signin" ? shared : false);
       if (mode === "signup") {
         if (name.trim().length < 2) throw new Error("Enter your name");
         const { data, error } = await supabase.auth.signUp({
@@ -115,10 +115,10 @@ export default function Auth() {
               <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. University of Ilorin" maxLength={80} />
             </label>
           )}
-          {mode !== "forgot" && (
+          {mode === "signin" && (
             <label className="check">
               <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
-              <span><strong>I'm on a shared or public computer</strong><br /><small className="muted">You will be signed out when you close the tab or after 20 idle minutes.</small></span>
+              <span><strong>I'm on a shared or public computer</strong><br /><small className="muted">Email sign-in only. You'll be signed out when you close the tab or after 20 idle minutes, and password changes are turned off.</small></span>
             </label>
           )}
           <button className="btn primary block lg" disabled={busy}>

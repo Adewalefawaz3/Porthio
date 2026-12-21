@@ -6,12 +6,13 @@ type Row = { poll_id: string; question: string; created_by: string; author: stri
 export type Poll = { id: string; question: string; author: string; created_by: string; created_at: string; closed_at: string | null; options: Row[] };
 
 /** All polls of a group, kept live. Votes from others arrive instantly. */
-export function usePolls(groupId: string) {
+export function usePolls(groupId: string, live = true) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const chan = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const load = useCallback(() => rpc<Row[]>("poll_results", { _group: groupId }).then(setRows).catch(() => setRows([])), [groupId]);
   useEffect(() => {
     load();
+    if (!live) return;
     let t: ReturnType<typeof setTimeout>;
     const soon = () => { clearTimeout(t); t = setTimeout(load, 300); };
     const ch = supabase.channel(`poll:${groupId}`)
@@ -20,7 +21,7 @@ export function usePolls(groupId: string) {
       .subscribe();
     chan.current = ch;
     return () => { clearTimeout(t); supabase.removeChannel(ch); };
-  }, [groupId, load]);
+  }, [groupId, load, live]);
   const polls = useMemo(() => {
     const m = new Map<string, Poll>();
     (rows || []).forEach((r) => {

@@ -32,7 +32,7 @@ export default function Info({ ctx, open, tab, setTab, onClose, onChanged, reque
     try {
       const blob = await squareAvatar(f, 512);
       const path = `${group.id}/group-${Date.now()}.jpg`;
-      const { error } = await supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      const { error } = await supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
       if (error) throw error;
       await rpc("update_group", { _group: group.id, _avatar_path: path });
       onChanged(); toast("Group photo updated", "ok");
@@ -60,7 +60,7 @@ export default function Info({ ctx, open, tab, setTab, onClose, onChanged, reque
             <p className={"ip-desc" + (more ? " open" : "")} onClick={() => setMore(!more)}>{group.description}</p>
           )}
           <div className="ip-actions">
-            <button onClick={() => { onClose(); onVoice(); }}><Icon name="speaker" size={22} /><span>Voice chat</span></button>
+            <button onClick={() => { onClose(); onVoice(); }}><Icon name="phone" size={22} /><span>Voice call</span></button>
             <button onClick={() => setInvite(true)}><Icon name="share" size={22} /><span>Invite</span></button>
             <button onClick={() => setSearch(true)}><Icon name="search" size={22} /><span>Search</span></button>
           </div>
@@ -250,7 +250,7 @@ function Requests({ ctx, onChanged }: { ctx: Ctx; onChanged: () => void }) {
 function Media({ ctx }: { ctx: Ctx }) {
   const [files, setFiles] = useState<Msg[] | null>(null);
   const [sec, setSec] = useState<"photos" | "docs" | "polls" | "timetable">("photos");
-  const pollKit = usePolls(ctx.group.id);
+  const pollKit = usePolls(ctx.group.id, false);
   useEffect(() => {
     supabase.from("messages").select("*").eq("group_id", ctx.group.id).eq("kind", "file").is("deleted_at", null)
       .order("id", { ascending: false }).limit(300).then(({ data }) => setFiles((data || []) as Msg[]));

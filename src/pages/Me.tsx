@@ -24,7 +24,7 @@ export default function Me() {
     try {
       const blob = await squareAvatar(f, 512);
       const path = `${session.user.id}/avatar-${Date.now()}.jpg`;
-      const { error } = await supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      const { error } = await supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
       if (error) throw error;
       const { error: e2 } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", session.user.id);
       if (e2) throw e2;
@@ -102,7 +102,7 @@ export default function Me() {
 
         <div className="menu">
           <small className="menu-label">Account</small>
-          {hasPassword && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Change password" />}
+          {hasPassword && !isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Change password" />}
           <Row onClick={async () => { const { error } = await supabase.auth.signOut({ scope: "others" }); toast(error ? errText(error) : "Signed out of all other devices", error ? "err" : "ok"); }} icon="shield" tone="t-blue" title="Sign out other devices" sub="If you used a café or friend's computer" />
           {isAdmin && <Row to="/admin" icon="flag" tone="t-red" title="Admin: reports" />}
           <Row onClick={signOut} icon="logout" tone="t-red" title="Sign out" right={<span />} />

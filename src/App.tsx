@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./lib/auth";
 import { RequireAuth, Shell } from "./components/Shell";
 import { Spinner, Toaster } from "./components/ui";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import Chats from "./pages/Chats";
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ErrorBoundary>
         <Suspense fallback={<Spinner />}>
           <Routes>
             <Route path="/" element={<Landing />} />
@@ -57,6 +59,7 @@ export default function App() {
             <Route path="*" element={<Shell><div className="page narrow center stack"><h2>Page not found</h2><Link className="btn primary" to="/">Go home</Link></div></Shell>} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
         <Toaster />
       </AuthProvider>
     </BrowserRouter>

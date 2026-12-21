@@ -336,7 +336,7 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
     const t = setInterval(() => {
       const s = (Date.now() - rec.start) / 1000;
       setSecs(s);
-      if (s >= 60) stop(true);
+      if (s >= 180) stop(true);
     }, 250);
     return () => clearInterval(t);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -346,7 +346,7 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
-      const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined);
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
       const chunks: Blob[] = [];
       const state = { mr, start: Date.now(), cancel: false };
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -354,7 +354,7 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
         stream.getTracks().forEach((t) => t.stop());
         if (state.cancel || !chunks.length) return;
         const type = (mr.mimeType || mime || "audio/webm").split(";")[0];
-        onVoice(new Blob(chunks, { type }), type, Math.min(Date.now() - state.start, 60000));
+        onVoice(new Blob(chunks, { type }), type, Math.min(Date.now() - state.start, 180000));
       };
       mr.start();
       setRec(state); setSecs(0);
@@ -369,7 +369,7 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
 
   if (rec) return (
     <div className="composer rec">
-      <span className="dot" /><span>{mmss(secs * 1000)}</span><span className="grow muted">Recording (max 60s)</span>
+      <span className="dot" /><span>{mmss(secs * 1000)}</span><span className="grow muted">Recording · up to 3 min</span>
       <button className="btn sm" onClick={() => stop(false)}>Cancel</button>
       <button className="btn sm primary" onClick={() => stop(true)}>Send</button>
     </div>

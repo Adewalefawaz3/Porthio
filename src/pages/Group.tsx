@@ -82,7 +82,7 @@ export default function Group() {
             <span className="grow"><strong className="ellipsis">{group.name}</strong>
               <small className="muted ellipsis">{inCall ? `🔊 ${inCall} in voice chat` : `${members.size} ${members.size === 1 ? "member" : "members"}`}</small></span>
           </button>
-          <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice chat" title="Voice chat"><Icon name="speaker" /></button>
+          <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice call" title="Voice call"><Icon name="phone" /></button>
           <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "members" : "members")} aria-label="Group info">
             <Icon name="info" />{isAdmin && requests > 0 && <span className="badge">{requests}</span>}
           </button>
