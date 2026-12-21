@@ -9,7 +9,8 @@ import { FileChip } from "./Chat";
 import Schedule from "./Schedule";
 import { PollCard, usePolls } from "./PollKit";
 import type { Ctx, Member, Msg } from "./types";
-import { GROUP_CATS, groupCat } from "../../lib/categories";
+import { groupCat } from "../../lib/categories";
+import { CategorySelect } from "../CategorySelect";
 
 export type InfoTab = "members" | "media" | "settings";
 
@@ -379,11 +380,7 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
         </div>
       </Sheet>
       <Sheet open={pick === "cat"} title="Category" onClose={() => setPick(null)}>
-        <div className="menu">
-          {GROUP_CATS.map((c) => (
-            <button key={c.id} className="menu-row" onClick={() => { save({ _category: c.id }); setPick(null); }}><span className="grow"><strong>{c.icon} {c.label}</strong></span>{g.category === c.id && <Icon name="check" size={18} />}</button>
-          ))}
-        </div>
+        <CategorySelect value={g.category || ""} onChange={(v) => { save({ _category: v }); setPick(null); }} />
       </Sheet>
       <Sheet open={pick === "slow"} title="Slow mode" onClose={() => setPick(null)}>
         <div className="menu">

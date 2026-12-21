@@ -6,7 +6,8 @@ import { Avatar, Empty, Icon, ReportSheet, Sheet, Spinner, toast } from "../comp
 import { useAuth } from "../lib/auth";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { squareAvatar } from "../lib/image";
-import { GROUP_CATS, groupCat } from "../lib/categories";
+import { groupCat } from "../lib/categories";
+import { CategorySelect } from "../components/CategorySelect";
 import { ago, shareOrCopy } from "../lib/util";
 
 type Room = { id: string; name: string; description: string | null; room_access: "open" | "private"; posting: "everyone" | "admins"; auto_join: boolean; member_count: number; is_member: boolean; has_request: boolean; unread: number };
@@ -339,7 +340,7 @@ function Settings({ d, onChanged, onInvite }: { d: Detail; onChanged: () => void
         </form>
       </Sheet>
       <Sheet open={cat} title="Category" onClose={() => setCat(false)}>
-        <div className="menu">{GROUP_CATS.map((x) => <button key={x.id} className="menu-row" onClick={() => { save({ _category: x.id }); setCat(false); }}><span className="grow"><strong>{x.icon} {x.label}</strong></span>{c.category === x.id && <Icon name="check" size={18} />}</button>)}</div>
+        <CategorySelect value={c.category || ""} onChange={(v) => { save({ _category: v }); setCat(false); }} />
       </Sheet>
     </div>
   );

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Icon, ReportSheet, Sheet, toast } from "../ui";
 import { NewPoll, PollCard, usePolls } from "./PollKit";
+import { EmojiPanel } from "./EmojiPanel";
+import { QUICK_REACTIONS } from "../../lib/emoji";
 import { shrinkImage } from "../../lib/image";
 import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
 import { avatarColor, fileSize, mmss, safeName, timeOnly, dayLabel, uid } from "../../lib/util";
 import type { Ctx, Msg } from "./types";
 
-type Pending = { client_id: string; kind: Msg["kind"]; body?: string; blob?: Blob; name?: string; mime?: string; duration?: number; failed?: string };
+type Pending = { client_id: string; kind: Msg["kind"]; body?: string; blob?: Blob; name?: string; mime?: string; duration?: number; failed?: string; reply_to?: number };
+type Reacts = Record<number, Record<string, string>>; // message id -> user id -> emoji
 const PAGE = 50;
 const MAX_FILE = 10 * 1024 * 1024;
 
@@ -21,6 +24,11 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
   const [text, setText] = useState("");
   const [announce, setAnnounce] = useState(false);
   const [sel, setSel] = useState<Msg | null>(null);
+  const [reacts, setReacts] = useState<Reacts>({});
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [extra, setExtra] = useState<Record<number, Msg>>({});
+  const [flash, setFlash] = useState<number | null>(null);
+  const [fullPicker, setFullPicker] = useState(false);
   const [report, setReport] = useState<{ type: "message"; id: string } | null>(null);
   const [reads, setReads] = useState<Record<number, number>>({});
   const listRef = useRef<HTMLDivElement>(null);
@@ -45,21 +53,37 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     if (items.some((m) => !members.has(m.user_id))) reloadMembers();
   }, [members, reloadMembers]);
 
+  const loadReacts = useCallback(async (ids: number[]) => {
+    if (!ids.length) return;
+    const { data } = await supabase.from("message_reactions").select("message_id,user_id,emoji").in("message_id", ids);
+    setReacts((cur) => {
+      const next = { ...cur };
+      ids.forEach((i) => { if (!next[i]) next[i] = {}; });
+      (data || []).forEach((r: any) => { next[r.message_id] = { ...next[r.message_id], [r.user_id]: r.emoji }; });
+      return next;
+    });
+  }, []);
+
   const loadLatest = useCallback(async () => {
     const { data, error } = await supabase.from("messages").select("*").eq("group_id", gid).order("id", { ascending: false }).limit(PAGE);
     if (error) return toast(errText(error), "err");
     add((data as Msg[]).reverse());
+    loadReacts((data as Msg[]).map((m) => m.id));
     setMore((data || []).length === PAGE);
     setLoaded(true);
-  }, [gid, add]);
+  }, [gid, add, loadReacts]);
 
   useEffect(() => {
-    setMsgs([]); setLoaded(false);
+    setMsgs([]); setLoaded(false); setReacts({}); setReplyTo(null); setExtra({});
     loadLatest();
     let first = true;
     const ch = supabase.channel(`g:${gid}:msgs`)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `group_id=eq.${gid}` }, (p) => {
         if (p.new && (p.new as Msg).id) add([p.new as Msg]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `group_id=eq.${gid}` }, (p) => {
+        const r = p.new as { message_id?: number; user_id?: string; emoji?: string | null };
+        if (r?.message_id && r.user_id) setReacts((cur) => ({ ...cur, [r.message_id!]: { ...cur[r.message_id!], [r.user_id!]: r.emoji || "" } }));
       })
       .subscribe((s) => {
         setLive(s === "SUBSCRIBED");
@@ -83,6 +107,16 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       .then((r) => setReads(Object.fromEntries(r.map((x) => [x.message_id, x.reads])))).catch(() => {});
   }, [isAdmin, gid, newest]);
 
+  // replies to older messages: fetch the original so the quote can show it
+  useEffect(() => {
+    const have = new Set(msgs.map((m) => m.id));
+    const missing = [...new Set(msgs.map((m) => m.reply_to).filter((x): x is number => !!x && !have.has(x) && !extra[x]))];
+    if (!missing.length) return;
+    supabase.from("messages").select("*").in("id", missing.slice(0, 50)).then(({ data }) => {
+      if (data?.length) setExtra((cur) => ({ ...cur, ...Object.fromEntries((data as Msg[]).map((m) => [m.id, m])) }));
+    });
+  }, [msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // keep scrolled to bottom when new messages arrive
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -99,6 +133,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     const { data } = await supabase.from("messages").select("*").eq("group_id", gid).lt("id", msgs[0].id).order("id", { ascending: false }).limit(PAGE);
     stick.current = false;
     add(((data || []) as Msg[]).reverse());
+    loadReacts(((data || []) as Msg[]).map((m) => m.id));
     setMore((data || []).length === PAGE);
     requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - h; });
   }
@@ -116,7 +151,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
         }
         const m = await rpc<Msg>("send_message", {
           _group: gid, _client_id: p.client_id, _kind: p.kind, _body: p.body ?? null, _file_path: path,
-          _file_name: p.name ?? null, _file_mime: p.mime ?? null, _file_size: p.blob?.size ?? null, _duration_ms: p.duration ?? null,
+          _file_name: p.name ?? null, _file_mime: p.mime ?? null, _file_size: p.blob?.size ?? null, _duration_ms: p.duration ?? null, _reply_to: p.reply_to ?? null,
         }, p.blob ? 30000 : 15000);
         stick.current = true;
         add([m]);
@@ -136,8 +171,8 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     const body = text.trim();
     if (!body) return;
     setText("");
-    queue({ client_id: uid(), kind: announce ? "announcement" : "text", body });
-    setAnnounce(false);
+    queue({ client_id: uid(), kind: announce ? "announcement" : "text", body, reply_to: replyTo?.id });
+    setAnnounce(false); setReplyTo(null);
   }
   async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files || [])].slice(0, 10);
@@ -153,9 +188,30 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     }
   }
 
-  async function act(kind: "copy" | "pin" | "delete" | "report") {
+  async function react(m: Msg, emoji: string) {
+    setSel(null); setFullPicker(false);
+    const mineNow = reacts[m.id]?.[me];
+    const next = mineNow === emoji ? null : emoji; // same emoji again removes it
+    setReacts((cur) => ({ ...cur, [m.id]: { ...cur[m.id], [me]: next || "" } }));
+    try { await rpc("react_message", { _id: m.id, _emoji: next }); }
+    catch (e) { setReacts((cur) => ({ ...cur, [m.id]: { ...cur[m.id], [me]: mineNow || "" } })); toast(errText(e), "err"); }
+  }
+  function startReply(m: Msg) {
+    if (!canPost || m.deleted_at) return;
+    setSel(null); setReplyTo(m);
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus());
+  }
+  function jumpTo(id: number) {
+    const el = document.getElementById("m" + id);
+    if (!el) return toast("That message is further up. Load earlier messages to see it.");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlash(id); setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400);
+  }
+
+  async function act(kind: "copy" | "pin" | "delete" | "report" | "reply") {
     const m = sel; setSel(null);
     if (!m) return;
+    if (kind === "reply") return startReply(m);
     try {
       if (kind === "copy") { await navigator.clipboard?.writeText(m.body || ""); toast("Copied"); }
       if (kind === "pin") { await rpc("pin_message", { _id: m.id, _pinned: !m.pinned_at }); add([{ ...m, pinned_at: m.pinned_at ? null : new Date().toISOString() }]); }
@@ -166,6 +222,8 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
 
   const pinned = useMemo(() => msgs.filter((m) => m.pinned_at && !m.deleted_at).sort((a, b) => (b.pinned_at! > a.pinned_at! ? 1 : -1))[0], [msgs]);
   const name = (u: string) => members.get(u)?.display_name || "Member";
+  const byId = useMemo(() => { const map = new Map<number, Msg>(Object.entries(extra).map(([k, v]) => [Number(k), v])); msgs.forEach((m) => map.set(m.id, m)); return map; }, [msgs, extra]);
+  const fine = typeof window !== "undefined" && window.matchMedia("(pointer:fine)").matches;
 
   let lastDay = "";
   return (
@@ -192,15 +250,17 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
             && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60e3;
           const who = members.get(m.user_id);
           return (
-            <div key={m.id} id={"m" + m.id} className="msg-wrap">
+            <div key={m.id} id={"m" + m.id} className={"msg-wrap" + (flash === m.id ? " flash" : "")}>
               {sep}
-              <div className={`msg-row ${mine ? "me" : "them"}${cont ? " cont" : ""}${m.kind === "announcement" ? " wide" : ""}`}>
+              <SwipeRow className={`msg-row ${mine ? "me" : "them"}${cont ? " cont" : ""}${m.kind === "announcement" ? " wide" : ""}`}
+                canReply={canPost && !m.deleted_at} onReply={() => startReply(m)} onHold={() => !m.deleted_at && setSel(m)}>
                 {!mine && m.kind !== "announcement" && <span className="msg-av">{!cont && <Avatar name={who?.display_name || "?"} seed={m.user_id} path={who?.avatar_path} size={30} />}</span>}
                 <div className={`bubble ${mine ? "mine" : ""} ${m.kind === "announcement" ? "ann" : ""} ${m.kind === "poll" ? "pollb" : ""} ${sel?.id === m.id ? "sel" : ""}`}
-                  onClick={() => !m.deleted_at && m.kind !== "poll" && setSel(sel?.id === m.id ? null : m)}
+                  onClick={() => fine && !m.deleted_at && m.kind !== "poll" && setSel(m)}
                   onContextMenu={(e) => { e.preventDefault(); if (!m.deleted_at) setSel(m); }}>
                   {m.kind === "announcement" && <div className="ann-label"><Icon name="megaphone" size={14} /> Announcement{!mine && " · " + name(m.user_id)}</div>}
                   {!mine && !cont && m.kind !== "announcement" && <div className="who" style={{ color: avatarColor(m.user_id) }}>{name(m.user_id)}{who && who.role !== "member" && <span className="role-tag">{who.role === "owner" ? "Owner" : "Admin"}</span>}</div>}
+                  {m.reply_to && !m.deleted_at && <Quote q={byId.get(m.reply_to)} name={name} me={me} onClick={() => m.reply_to && jumpTo(m.reply_to)} />}
                   {m.deleted_at ? <em className="muted">This message was deleted</em>
                     : m.kind === "poll" ? <PollCard poll={m.poll_id ? pollKit.polls.get(m.poll_id) : undefined} canClose={m.user_id === me || isAdmin}
                         onVote={(o) => m.poll_id && pollKit.vote(m.poll_id, o)} onClose={() => m.poll_id && pollKit.close(m.poll_id)} />
@@ -211,8 +271,9 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
                     {timeOnly(m.created_at)}
                     {mine && <Icon name="check" size={13} />}
                   </div>
+                  {!m.deleted_at && <ReactionChips r={reacts[m.id]} me={me} name={name} onTap={(e) => react(m, e)} />}
                 </div>
-              </div>
+              </SwipeRow>
             </div>
           );
         })}
@@ -229,19 +290,38 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       </div>
 
       {sel && (
-        <div className="actionbar">
-          {sel.body && <button onClick={() => act("copy")}><Icon name="copy" size={18} />Copy</button>}
-          {isAdmin && <button onClick={() => act("pin")}><Icon name="pin" size={18} />{sel.pinned_at ? "Unpin" : "Pin"}</button>}
-          {(sel.user_id === me || isAdmin) && <button onClick={() => act("delete")}><Icon name="trash" size={18} />Delete</button>}
-          {sel.user_id !== me && <button onClick={() => act("report")}><Icon name="flag" size={18} />Report</button>}
-          <button onClick={() => setSel(null)}><Icon name="x" size={18} />Close</button>
+        <div className="msg-menu" onClick={() => { setSel(null); setFullPicker(false); }}>
+          <div className={"mm-inner " + (sel.user_id === me ? "mine" : "")} onClick={(e) => e.stopPropagation()}>
+            {fullPicker ? <EmojiPanel className="mm-picker" onPick={(e) => react(sel, e)} /> : (
+              <div className="react-bar">
+                {QUICK_REACTIONS.map((e, i) => (
+                  <button key={e} style={{ animationDelay: i * 25 + "ms" }} className={reacts[sel.id]?.[me] === e ? "on" : ""} onClick={() => react(sel, e)} aria-label={"React " + e}>{e}</button>
+                ))}
+                <button className="more" onClick={() => setFullPicker(true)} aria-label="More reactions"><Icon name="plus" size={18} /></button>
+              </div>
+            )}
+            <div className={"mm-preview bubble " + (sel.user_id === me ? "mine" : "")}>
+              {sel.user_id !== me && <div className="who" style={{ color: avatarColor(sel.user_id) }}>{name(sel.user_id)}</div>}
+              <div className="text">{sel.kind === "voice" ? "🎤 Voice note" : sel.kind === "file" ? "📎 " + (sel.file_name || "File") : sel.kind === "poll" ? "📊 Poll" : (sel.body || "").slice(0, 400)}</div>
+              <div className="meta">{timeOnly(sel.created_at)}</div>
+            </div>
+            <div className="mm-list">
+              {canPost && <button onClick={() => act("reply")}><Icon name="reply" size={19} />Reply</button>}
+              {sel.body && <button onClick={() => act("copy")}><Icon name="copy" size={19} />Copy</button>}
+              {isAdmin && <button onClick={() => act("pin")}><Icon name="pin" size={19} />{sel.pinned_at ? "Unpin" : "Pin"}</button>}
+              {sel.user_id !== me && <button onClick={() => act("report")}><Icon name="flag" size={19} />Report</button>}
+              {(sel.user_id === me || isAdmin) && <button className="danger" onClick={() => act("delete")}><Icon name="trash" size={19} />Delete</button>}
+            </div>
+          </div>
         </div>
       )}
 
       {canPost ? (
         <Composer text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={setAnnounce}
+          reply={replyTo ? { who: replyTo.user_id === me ? "You" : name(replyTo.user_id), color: avatarColor(replyTo.user_id), text: preview(replyTo) } : null}
+          onCancelReply={() => setReplyTo(null)}
           onAttach={() => setAttach(true)}
-          onVoice={(blob, mime, ms) => queue({ client_id: uid(), kind: "voice", blob, mime, duration: ms, name: "voice." + (mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm") })} />
+          onVoice={(blob, mime, ms) => { setReplyTo(null); queue({ client_id: uid(), kind: "voice", blob, mime, duration: ms, reply_to: replyTo?.id, name: "voice." + (mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm") }); }} />
       ) : (
         <div className="composer locked">Only admins can post in this group right now.</div>
       )}
@@ -259,6 +339,84 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       </Sheet>
       <NewPoll open={pollOpen} onClose={() => setPollOpen(false)} groupId={gid} onDone={() => { setPollOpen(false); stick.current = true; pollKit.reload(); }} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
+    </div>
+  );
+}
+
+function preview(m: Msg) {
+  if (m.deleted_at) return "Deleted message";
+  if (m.kind === "voice") return "🎤 Voice note";
+  if (m.kind === "poll") return "📊 Poll";
+  if (m.kind === "file") return ((m.file_mime || "").startsWith("image/") ? "📷 Photo" : "📎 " + (m.file_name || "File"));
+  return m.body || "";
+}
+
+function Quote({ q, name, me, onClick }: { q?: Msg; name: (u: string) => string; me: string; onClick: () => void }) {
+  return (
+    <button type="button" className="quote" onClick={(e) => { e.stopPropagation(); onClick(); }} style={{ borderLeftColor: q ? avatarColor(q.user_id) : undefined }}>
+      <strong style={{ color: q ? avatarColor(q.user_id) : undefined }}>{q ? (q.user_id === me ? "You" : name(q.user_id)) : "Message"}</strong>
+      <span className="ellipsis2">{q ? preview(q) : "Original message"}</span>
+    </button>
+  );
+}
+
+function ReactionChips({ r, me, name, onTap }: { r?: Record<string, string>; me: string; name: (u: string) => string; onTap: (e: string) => void }) {
+  if (!r) return null;
+  const groups = new Map<string, string[]>();
+  Object.entries(r).forEach(([u, e]) => { if (e) groups.set(e, [...(groups.get(e) || []), u]); });
+  if (!groups.size) return null;
+  return (
+    <div className="reacts" onClick={(e) => e.stopPropagation()}>
+      {[...groups.entries()].sort((a, b) => b[1].length - a[1].length).map(([e, us]) => (
+        <button key={e} type="button" className={"react-chip" + (us.includes(me) ? " on" : "")} title={us.map((u) => (u === me ? "You" : name(u))).join(", ")} onClick={() => onTap(e)}>
+          <span>{e}</span>{us.length > 1 && <small>{us.length}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Swipe right to reply, press and hold for reactions (touch screens). */
+function SwipeRow({ className, children, canReply, onReply, onHold }: {
+  className: string; children: React.ReactNode; canReply: boolean; onReply: () => void; onHold: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const st = useRef<{ x: number; y: number; dx: number; lock: "x" | "y" | null; hold: number | null; held: boolean } | null>(null);
+  const [dx, setDx] = useState(0);
+  function start(e: React.TouchEvent) {
+    const t = e.touches[0];
+    const hold = window.setTimeout(() => {
+      if (st.current && !st.current.lock) { st.current.held = true; navigator.vibrate?.(12); onHold(); }
+    }, 430);
+    st.current = { x: t.clientX, y: t.clientY, dx: 0, lock: null, hold, held: false };
+  }
+  function move(e: React.TouchEvent) {
+    const s = st.current; if (!s) return;
+    const t = e.touches[0];
+    const mx = t.clientX - s.x, my = t.clientY - s.y;
+    if (!s.lock && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+      s.lock = Math.abs(mx) > Math.abs(my) * 1.2 && mx > 0 && canReply ? "x" : "y";
+      if (s.hold) { clearTimeout(s.hold); s.hold = null; }
+    }
+    if (s.lock === "x") {
+      const d = Math.max(0, Math.min(mx, 90));
+      const eased = d < 60 ? d : 60 + (d - 60) * 0.35;
+      if (s.dx < 56 && eased >= 56) navigator.vibrate?.(8);
+      s.dx = eased; setDx(eased);
+    }
+  }
+  function end(e: React.TouchEvent) {
+    const s = st.current; if (!s) return;
+    if (s.hold) clearTimeout(s.hold);
+    if (s.held && e.cancelable) e.preventDefault(); // stop the tap that follows a long press from closing the menu
+    if (s.lock === "x" && s.dx >= 56) onReply();
+    st.current = null; setDx(0);
+  }
+  return (
+    <div ref={ref} className={className + (dx ? " swiping" : "")} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}
+      style={dx ? { transform: `translateX(${dx}px)`, transition: "none" } : undefined}>
+      <span className="swipe-reply" style={{ opacity: Math.min(dx / 56, 1), transform: `translateX(${-34 + Math.min(dx, 56) * 0.2}px) scale(${0.6 + Math.min(dx / 56, 1) * 0.4})` }} aria-hidden="true"><Icon name="reply" size={18} /></span>
+      {children}
     </div>
   );
 }
@@ -320,10 +478,21 @@ function Voice({ path, ms }: { path: string; ms: number }) {
   );
 }
 
-function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVoice }: {
+function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVoice, reply, onCancelReply }: {
   text: string; setText: (s: string) => void; onSend: (e?: React.FormEvent) => void; announce: boolean;
   setAnnounce?: (b: boolean) => void; onAttach: () => void; onVoice: (b: Blob, mime: string, ms: number) => void;
+  reply: { who: string; color: string; text: string } | null; onCancelReply: () => void;
 }) {
+  const [emoji, setEmoji] = useState(false);
+  function insert(e: string) {
+    const ta = taRef.current;
+    if (!ta) return setText(text + e);
+    const a = ta.selectionStart ?? text.length, b = ta.selectionEnd ?? text.length;
+    const next = text.slice(0, a) + e + text.slice(b);
+    if (next.length > 4000) return;
+    setText(next);
+    requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = a + e.length; });
+  }
   const [rec, setRec] = useState<{ mr: MediaRecorder; start: number; cancel: boolean } | null>(null);
   const [secs, setSecs] = useState(0);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -375,15 +544,32 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
     </div>
   );
   return (
-    <form className={"composer" + (announce ? " announcing" : "")} onSubmit={onSend}>
-      {announce && setAnnounce && <button type="button" className="ann-chip" onClick={() => setAnnounce(false)}><Icon name="megaphone" size={14} /> Announcement <Icon name="x" size={14} /></button>}
-      <button type="button" className="icon-btn plus-btn" onClick={onAttach} aria-label="Share a photo, file or poll"><Icon name="plus" /></button>
-      <textarea ref={taRef} rows={1} value={text} maxLength={4000} placeholder={announce ? "Write an announcement" : "Message"}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); onSend(); } }} />
-      {text.trim()
-        ? <button className="icon-btn send" aria-label="Send"><Icon name="send" /></button>
-        : <button type="button" className="icon-btn send" onClick={startRec} aria-label="Record a voice note"><Icon name="mic" /></button>}
-    </form>
+    <div className="composer-wrap">
+      {reply && (
+        <div className="reply-bar">
+          <div className="rb-quote" style={{ borderLeftColor: reply.color }}>
+            <strong style={{ color: reply.color }}>{reply.who}</strong>
+            <span className="ellipsis">{reply.text}</span>
+          </div>
+          <button type="button" className="icon-btn" onClick={onCancelReply} aria-label="Cancel reply"><Icon name="x" size={18} /></button>
+        </div>
+      )}
+      <form className={"composer" + (announce ? " announcing" : "")} onSubmit={(e) => { setEmoji(false); onSend(e); }}>
+        {announce && setAnnounce && <button type="button" className="ann-chip" onClick={() => setAnnounce(false)}><Icon name="megaphone" size={14} /> Announcement <Icon name="x" size={14} /></button>}
+        <button type="button" className="icon-btn plus-btn" onClick={onAttach} aria-label="Share a photo, file or poll"><Icon name="plus" /></button>
+        <div className="ta-wrap">
+          <textarea ref={taRef} rows={1} value={text} maxLength={4000} placeholder={announce ? "Write an announcement" : "Message"}
+            onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); setEmoji(false); onSend(); } }} />
+          <button type="button" className={"emoji-btn" + (emoji ? " on" : "")} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!emoji) taRef.current?.blur(); setEmoji(!emoji); }} aria-label={emoji ? "Show keyboard" : "Emoji"}>
+            {emoji ? <Icon name="edit" size={20} /> : <Icon name="smile" size={21} />}
+          </button>
+        </div>
+        {text.trim()
+          ? <button className="icon-btn send" aria-label="Send"><Icon name="send" /></button>
+          : <button type="button" className="icon-btn send" onClick={startRec} aria-label="Record a voice note"><Icon name="mic" /></button>}
+      </form>
+      {emoji && <EmojiPanel className="composer-emoji" onPick={insert} />}
+    </div>
   );
 }

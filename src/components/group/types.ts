@@ -6,6 +6,6 @@ export type Group = {
 export type Msg = {
   id: number; group_id: string; user_id: string; client_id: string; kind: "text" | "announcement" | "voice" | "file" | "poll"; poll_id?: string | null;
   body: string | null; file_path: string | null; file_name: string | null; file_mime: string | null; file_size: number | null;
-  duration_ms: number | null; pinned_at: string | null; created_at: string; deleted_at: string | null;
+  duration_ms: number | null; pinned_at: string | null; created_at: string; deleted_at: string | null; reply_to?: number | null;
 };
 export type Ctx = { group: Group; me: string; myRole: Member["role"]; isAdmin: boolean; members: Map<string, Member>; reloadMembers: () => void };

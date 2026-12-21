@@ -5,7 +5,8 @@ import { Avatar, Empty, Icon, Spinner, toast } from "../components/ui";
 import EventCover from "../components/EventCover";
 import { useAuth } from "../lib/auth";
 import { errText, rpc } from "../lib/supabase";
-import { GROUP_CATS, groupCat } from "../lib/categories";
+import { groupCat } from "../lib/categories";
+import { CategorySelect } from "../components/CategorySelect";
 import { dateTime, naira } from "../lib/util";
 
 type Comm = { id: string; name: string; description: string | null; avatar_path: string | null; category: string | null; member_count: number; room_count: number; join_mode: string; joining_paused: boolean; is_member: boolean; has_request: boolean };
@@ -64,14 +65,11 @@ export default function Explore() {
         )}
 
         <div className="section-head"><h2>Communities</h2>{session && <Link to="/communities/new" className="link"><Icon name="plus" size={16} /> Create</Link>}</div>
-        <div className="chips" style={{ marginBottom: 12 }}>
-          <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>All</button>
-          {GROUP_CATS.map((c) => <button key={c.id} className={"chip" + (cat === c.id ? " on" : "")} onClick={() => setCat(cat === c.id ? "" : c.id)}>{c.icon} {c.label.split(" &")[0]}</button>)}
-        </div>
+        <div style={{ marginBottom: 12 }}><CategorySelect value={cat} onChange={setCat} allLabel="All categories" /></div>
         {!comms && <Spinner />}
         {comms && comms.length === 0 && (
           <Empty title={q || cat ? "No communities match" : "No public communities yet"}
-            text="Start one for your school, department, club or interest. Public communities show up here."
+            text="Start one for your people: friends, business, faith, fans, your area or your school. Public communities show up here."
             action={session ? <Link className="btn primary" to="/communities/new">Start a community</Link> : undefined} />
         )}
         <div className="comm-grid">
