@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setInCallGroup } from "../components/CallCenter";
+import { joinBlip, startRingback } from "../lib/ring";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { Avatar, Icon, Spinner, toast } from "../components/ui";
@@ -60,10 +62,44 @@ export default function Group() {
   }, [group?.community_id]);
   const voice = useVoiceRoom(id, me, profile?.display_name || "Member", profile?.avatar_path || null);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const callId = useRef<string | null>(null);
+  const stopBack = useRef<(() => void) | null>(null);
+  const [ringing, setRinging] = useState(false);
+  function stopRingback() { stopBack.current?.(); stopBack.current = null; setRinging(false); }
   async function startVoice() {
     setVoiceOpen(true);
-    if (!voice.joined) { try { await voice.join(); } catch (e) { toast(errText(e), "err"); setVoiceOpen(false); } }
+    if (voice.joined) return;
+    const starting = voice.people.length === 0;
+    try { await voice.join(); } catch (e) { toast(errText(e), "err"); setVoiceOpen(false); return; }
+    if (starting) {
+      // ring everyone else in the group
+      try { callId.current = await rpc<string>("start_call", { _group: id }); } catch { callId.current = null; }
+      stopBack.current = startRingback(); setRinging(true);
+      setTimeout(() => { if (stopBack.current) { stopRingback(); toast("No one has answered yet. You can stay in the call or leave."); } }, 45000);
+    }
   }
+  async function leaveVoice() {
+    const alone = voice.people.filter((p) => p.id !== me).length === 0;
+    stopRingback();
+    await voice.leave();
+    if (callId.current && alone) rpc("end_call", { _id: callId.current }).catch(() => {});
+    callId.current = null;
+  }
+  // someone picked up
+  const others = voice.people.filter((p) => p.id !== me).length;
+  const prevOthers = useRef(0);
+  useEffect(() => {
+    if (voice.joined && others > prevOthers.current) { if (stopBack.current) stopRingback(); joinBlip(); }
+    prevOthers.current = others;
+  }, [others, voice.joined]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setInCallGroup(voice.joined ? id : null); }, [voice.joined, id]);
+  useEffect(() => () => { stopBack.current?.(); setInCallGroup(null); }, []);
+  // answered from the incoming-call screen: /g/<id>?call=1
+  useEffect(() => {
+    if (params.get("call") !== "1" || !voice.ready || !group) return;
+    const next = new URLSearchParams(params); next.delete("call"); setParams(next, { replace: true });
+    startVoice();
+  }, [voice.ready, group, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (group === undefined) return <Shell hideNav><Spinner /></Shell>;
   if (!group || !ctx) return (
@@ -107,18 +143,18 @@ export default function Group() {
         <div className="group-body"><Chat ctx={ctx} /></div>
       </div>
       <Info ctx={ctx} open={!!info} tab={info || "members"} setTab={(t) => setInfo(t)} onClose={() => setInfo(null)} onChanged={refresh} requests={requests} onVoice={startVoice} />
-      <VoiceSheet open={voiceOpen} onClose={() => setVoiceOpen(false)} voice={voice} group={group} me={me} />
+      <VoiceSheet open={voiceOpen} onClose={() => setVoiceOpen(false)} voice={voice} group={group} me={me} ringing={ringing} onLeave={leaveVoice} />
     </Shell>
   );
 }
 
-function VoiceSheet({ open, onClose, voice, group, me }: { open: boolean; onClose: () => void; voice: ReturnType<typeof useVoiceRoom>; group: G; me: string }) {
+function VoiceSheet({ open, onClose, voice, group, me, ringing, onLeave }: { open: boolean; onClose: () => void; voice: ReturnType<typeof useVoiceRoom>; group: G; me: string; ringing: boolean; onLeave: () => Promise<void> }) {
   if (!open) return null;
   return (
     <div className="voice-sheet" role="dialog" aria-label="Voice chat">
       <div className="vs-top">
         <button className="icon-btn" onClick={onClose} aria-label="Minimise"><Icon name="back" /></button>
-        <span className="grow center"><strong>Voice chat</strong><small className="muted block">{group.name}</small></span>
+        <span className="grow center"><strong>{ringing ? "Ringing…" : "Voice chat"}</strong><small className="muted block">{group.name}</small></span>
         <span style={{ width: 40 }} />
       </div>
       <div className="vs-grid">
@@ -135,7 +171,11 @@ function VoiceSheet({ open, onClose, voice, group, me }: { open: boolean; onClos
       <div className="vs-controls">
         {voice.joined ? <>
           <button className={"vs-btn" + (voice.muted ? " off" : "")} onClick={voice.toggleMute}><Icon name={voice.muted ? "micoff" : "mic"} size={26} /><small>{voice.muted ? "Unmute" : "Mute"}</small></button>
-          <button className="vs-btn leave" onClick={async () => { await voice.leave(); onClose(); }}><Icon name="phone" size={26} /><small>Leave</small></button>
+          <button className={"vs-btn" + (voice.speaker ? " on" : "")} onClick={async () => {
+            const ok = await voice.toggleSpeaker();
+            if (!ok) toast(/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone the browser picks the speaker. Use the volume buttons, or tap the AirPlay/audio icon in Control Center to switch." : "This browser doesn't let websites switch the speaker. Use your volume buttons.");
+          }}><Icon name="speaker" size={26} /><small>Speaker</small></button>
+          <button className="vs-btn leave" onClick={async () => { await onLeave(); onClose(); }}><Icon name="phone" size={26} /><small>{ringing ? "Cancel" : "Leave"}</small></button>
         </> : <button className="vs-btn join" onClick={() => voice.join().catch((e) => toast(errText(e), "err"))}><Icon name="mic" size={26} /><small>Join</small></button>}
       </div>
     </div>

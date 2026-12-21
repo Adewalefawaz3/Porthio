@@ -1,9 +1,13 @@
 {
-  // Cloudflare Workers static site. Build first (npm run build), then `npx wrangler deploy`.
+  // Cloudflare Workers site. Build first (npm run build), then `npx wrangler deploy`.
+  // worker/index.js answers /api/* ; everything else is the static app in ./dist (SPA fallback).
   "name": "porthio",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }

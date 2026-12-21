@@ -14,6 +14,10 @@ type Ctx = {
 const AuthCtx = createContext<Ctx>({} as Ctx);
 export const useAuth = () => useContext(AuthCtx);
 
+function jwtSession(t: string): string {
+  try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))?.session_id || ""; } catch { return ""; }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -42,6 +46,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
+
+  // remember which phone/computer and city this sign-in is from (for Signed-in devices)
+  const sessKey = session ? jwtSession(session.access_token) || session.user.id : "";
+  useEffect(() => { if (sessKey) setTimeout(() => import("./device").then((m) => m.reportDevice(sessKey)), 1500); }, [sessKey]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut({ scope: "local" });

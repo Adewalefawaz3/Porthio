@@ -449,31 +449,78 @@ export function FileChip({ m }: { m: Pick<Msg, "file_path" | "file_name" | "file
   );
 }
 
+const SPEEDS = [1, 1.5, 2, 0.5];
+let speedPref = 1;
+try { speedPref = Number(localStorage.getItem("porthio.vnSpeed")) || 1; } catch { /* private mode */ }
+let playing: HTMLAudioElement | null = null; // only one voice note plays at a time
+
 function Voice({ path, ms }: { path: string; ms: number }) {
   const audio = useRef<HTMLAudioElement | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
-  const [pct, setPct] = useState(0);
+  const [pos, setPos] = useState(0); // seconds
+  const [speed, setSpeed] = useState(speedPref);
+  const [drag, setDrag] = useState(false);
+  const total = Math.max(ms / 1000, 0.1);
+
+  async function ensure() {
+    if (audio.current) return audio.current;
+    const a = new Audio(await signedUrl(path));
+    a.preload = "auto";
+    a.playbackRate = speedPref;
+    a.ontimeupdate = () => setPos(a.currentTime);
+    a.onended = () => { setOn(false); setPos(0); };
+    a.onpause = () => setOn(false);
+    a.onplay = () => { if (playing && playing !== a) playing.pause(); playing = a; setOn(true); a.playbackRate = speedPref; };
+    audio.current = a;
+    return a;
+  }
   async function toggle(e: React.MouseEvent) {
     e.stopPropagation();
-    if (!audio.current) {
-      try {
-        const a = new Audio(await signedUrl(path));
-        a.ontimeupdate = () => setPct(a.duration ? (a.currentTime / a.duration) * 100 : 0);
-        a.onended = () => { setOn(false); setPct(0); };
-        a.onpause = () => setOn(false);
-        a.onplay = () => setOn(true);
-        audio.current = a;
-      } catch (err) { return toast(errText(err), "err"); }
-    }
-    const a = audio.current;
+    let a: HTMLAudioElement;
+    try { a = await ensure(); } catch (err) { return toast(errText(err), "err"); }
     if (a.paused) a.play().catch(() => toast("Couldn't play this voice note", "err")); else a.pause();
   }
+  function frac(clientX: number) {
+    const r = bar.current!.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  }
+  async function seekTo(f: number) {
+    const t = f * total;
+    setPos(t);
+    try {
+      const a = await ensure();
+      const apply = () => { try { a.currentTime = Math.min(t, (isFinite(a.duration) ? a.duration : total) - 0.05); } catch { /* not ready */ } };
+      if (a.readyState >= 1) apply(); else a.addEventListener("loadedmetadata", apply, { once: true });
+    } catch (err) { toast(errText(err), "err"); }
+  }
+  function down(e: React.PointerEvent) {
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDrag(true); setPos(frac(e.clientX) * total);
+  }
+  function move(e: React.PointerEvent) { if (drag) setPos(frac(e.clientX) * total); }
+  function up(e: React.PointerEvent) { if (!drag) return; setDrag(false); seekTo(frac(e.clientX)); }
+  function cycle(e: React.MouseEvent) {
+    e.stopPropagation();
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    speedPref = next; setSpeed(next);
+    try { localStorage.setItem("porthio.vnSpeed", String(next)); } catch { /* ignore */ }
+    if (audio.current) audio.current.playbackRate = next;
+  }
   useEffect(() => () => audio.current?.pause(), []);
+  const pct = Math.min(100, (pos / total) * 100);
   return (
-    <div className="voice">
+    <div className="voice" onClick={(e) => e.stopPropagation()}>
       <button className="play" onClick={toggle} aria-label={on ? "Pause" : "Play"}><Icon name={on ? "pause" : "play"} size={18} /></button>
-      <div className="vbar"><i style={{ width: pct + "%" }} /></div>
-      <small>{mmss(ms)}</small>
+      <div className="vseek" ref={bar} onTouchStart={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(false)}
+        role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(pos)}
+        tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowRight") seekTo(Math.min(1, (pos + 5) / total)); if (e.key === "ArrowLeft") seekTo(Math.max(0, (pos - 5) / total)); }}>
+        <div className="vbar"><i style={{ width: pct + "%" }} /></div>
+        <span className={"vknob" + (drag ? " drag" : "")} style={{ left: pct + "%" }} />
+      </div>
+      <small className="vtime">{on || pos > 0 ? mmss(pos * 1000) : mmss(ms)}</small>
+      {(on || pos > 0 || speed !== 1) && <button className="vspeed" onClick={cycle} aria-label="Playback speed">{speed}×</button>}
     </div>
   );
 }

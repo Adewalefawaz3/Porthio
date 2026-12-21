@@ -3,6 +3,7 @@ import { squareAvatar } from "../lib/image";
 import { Link } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Avatar, Icon, Sheet, Wordmark, toast } from "../components/ui";
+import { disableNotify, enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { useAuth } from "../lib/auth";
 import { errText, isSharedDevice, supabase } from "../lib/supabase";
 import { applyTheme, getTheme } from "../lib/theme";
@@ -60,6 +61,13 @@ export default function Me() {
     setPw({ old: "", next: "" }); setSheet(null); toast("Password changed", "ok");
   }
 
+  const [nst, setNst] = useState<NotifyState>(notifyState());
+  async function toggleNotify() {
+    if (nst === "on") { disableNotify(); setNst(notifyState()); return; }
+    if (nst === "off") setNst(await enableNotify());
+    else toast(nst === "blocked" ? "Notifications are blocked for this site in your browser settings" : nst === "install" ? "Add Porthio to your Home Screen first (Share → Add to Home Screen)" : "This browser doesn't support notifications");
+  }
+
   const Row = ({ to, onClick, icon, tone, title, sub, right }: { to?: string; onClick?: () => void; icon: string; tone: string; title: string; sub?: string; right?: React.ReactNode }) => {
     const inner = <><span className={"tile " + tone}><Icon name={icon} size={18} /></span><span className="grow"><strong>{title}</strong>{sub && <small className="muted">{sub}</small>}</span>{right ?? <Icon name="chevron" size={16} />}</>;
     return to ? <Link to={to} className="menu-row">{inner}</Link> : <button type="button" className="menu-row" onClick={onClick}>{inner}</button>;
@@ -103,6 +111,9 @@ export default function Me() {
         <div className="menu">
           <small className="menu-label">Account</small>
           {hasPassword && !isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Change password" />}
+          <Row onClick={toggleNotify} icon="bell" tone="t-orange" title="Notifications"
+            sub={nst === "on" ? "On: new messages and calls alert you while Porthio is open" : nst === "blocked" ? "Blocked in browser settings. Allow notifications for this site, then come back." : nst === "install" ? "On iPhone: tap Share → Add to Home Screen, open Porthio from there, then turn this on" : nst === "unsupported" ? "This browser can't show notifications" : "Off: tap to turn on alerts for messages and calls"}
+            right={<span className={"switch" + (nst === "on" ? " on" : "")} aria-hidden="true"><i /></span>} />
           <Row to="/me/devices" icon="phone" tone="t-blue" title="Signed-in devices" sub="See where you're signed in and sign out any device" />
           {isAdmin && <Row to="/admin" icon="flag" tone="t-red" title="Admin: reports" />}
           <Row onClick={signOut} icon="logout" tone="t-red" title="Sign out" right={<span />} />

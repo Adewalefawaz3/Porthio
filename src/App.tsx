@@ -4,6 +4,7 @@ import { AuthProvider } from "./lib/auth";
 import { RequireAuth, Shell } from "./components/Shell";
 import { Spinner, Toaster } from "./components/ui";
 import ErrorBoundary from "./components/ErrorBoundary";
+import CallCenter from "./components/CallCenter";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import Chats from "./pages/Chats";
@@ -76,6 +77,7 @@ export default function App() {
           </Routes>
         </Suspense>
         </ErrorBoundary>
+        <CallCenter />
         <Toaster />
       </AuthProvider>
     </BrowserRouter>

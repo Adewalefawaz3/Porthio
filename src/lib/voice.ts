@@ -20,6 +20,9 @@ export function useVoiceRoom(groupId: string, me: string, myName: string, myAvat
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [speaker, setSpeaker] = useState(true);
+  const sinkRef = useRef<string>("");
   const chan = useRef<RealtimeChannel | null>(null);
   const local = useRef<MediaStream | null>(null);
   const pcs = useRef(new Map<string, RTCPeerConnection>());
@@ -42,7 +45,9 @@ export function useVoiceRoom(groupId: string, me: string, myName: string, myAvat
     pc.ontrack = (e) => {
       let a = audios.current.get(peer);
       if (!a) { a = document.createElement("audio"); a.autoplay = true; a.setAttribute("playsinline", ""); a.style.display = "none"; document.body.appendChild(a); audios.current.set(peer, a); }
-      a.srcObject = e.streams[0]; a.play().catch(() => {});
+      a.srcObject = e.streams[0];
+      if (sinkRef.current && (a as any).setSinkId) (a as any).setSinkId(sinkRef.current).catch(() => {});
+      a.play().catch(() => {});
     };
     pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") pc.restartIce?.(); };
     pcs.current.set(peer, pc);
@@ -53,6 +58,7 @@ export function useVoiceRoom(groupId: string, me: string, myName: string, myAvat
   useEffect(() => {
     const ch = supabase.channel(`voice:${groupId}`, { config: { private: true, presence: { key: me }, broadcast: { self: false } } });
     ch.on("presence", { event: "sync" }, () => {
+      setReady(true);
       const state = ch.presenceState() as Record<string, any[]>;
       const list: VoicePeer[] = Object.entries(state).map(([id, metas]) => ({ id, ...metas[metas.length - 1] })).filter((p) => p.inCall);
       setPeople(list);
@@ -115,5 +121,21 @@ export function useVoiceRoom(groupId: string, me: string, myName: string, myAvat
     setMuted(next);
     await chan.current?.track({ name: myName, avatar: myAvatar, muted: next, inCall: true });
   }
-  return { people, joined, muted, connecting, join, leave, toggleMute };
+  /** Loudspeaker vs earpiece. Works where the browser lets a page pick the audio output (Chrome on Android/computers). */
+  async function toggleSpeaker(): Promise<boolean> {
+    const next = !speaker;
+    const proto = HTMLMediaElement.prototype as any;
+    if (!proto.setSinkId || !navigator.mediaDevices?.enumerateDevices) { setSpeaker(next); return false; }
+    try {
+      const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput");
+      const pick = next
+        ? outs.find((d) => /speaker/i.test(d.label)) || outs.find((d) => d.deviceId === "default")
+        : outs.find((d) => /earpiece|receiver|handset|headset|earphone|headphone/i.test(d.label));
+      if (!pick) { setSpeaker(next); return outs.length > 1; }
+      sinkRef.current = pick.deviceId;
+      await Promise.all([...audios.current.values()].map((a) => (a as any).setSinkId(pick.deviceId).catch(() => {})));
+      setSpeaker(next); return true;
+    } catch { setSpeaker(next); return false; }
+  }
+  return { people, joined, muted, connecting, ready, speaker, join, leave, toggleMute, toggleSpeaker };
 }

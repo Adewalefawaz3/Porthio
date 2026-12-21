@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { Link } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { Avatar, ErrorBox, Icon, Spinner } from "../components/ui";
@@ -72,6 +73,7 @@ export default function Chats() {
       </header>
       <div className="page chats-page">
         <div className="comm-strip-head"><span className="label">Communities</span><Link to="/explore" className="link small">Explore</Link></div>
+        <NotifyPrompt />
         <div className="comm-strip">
           <Link to="/communities/new" className="cs-item new"><span className="cs-av"><Icon name="plus" size={22} /></span><small>New</small></Link>
           {comms.map((c) => (
@@ -80,7 +82,7 @@ export default function Chats() {
               <small className="ellipsis">{c.name}</small>
             </Link>
           ))}
-          {comms.length === 0 && <Link to="/explore" className="cs-hint">Find communities for your school, clubs and interests →</Link>}
+          {comms.length === 0 && <Link to="/explore" className="cs-item"><span className="cs-av cs-explore"><Icon name="compass" size={22} /></span><small>Explore</small></Link>}
         </div>
         {(todays.length > 0 || upcoming.length > 0) && (
           <div className="today-strip">
@@ -137,5 +139,23 @@ export default function Chats() {
         </ul>
       </div>
     </Shell>
+  );
+}
+
+function NotifyPrompt() {
+  const [st, setSt] = useState<NotifyState>(notifyState());
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem("porthio.notifyAsk") === "0"; } catch { return false; } });
+  if (hide || (st !== "off" && st !== "install")) return null;
+  const close = () => { setHide(true); try { localStorage.setItem("porthio.notifyAsk", "0"); } catch { /* ignore */ } };
+  return (
+    <div className="notify-card">
+      <span className="tile t-orange"><Icon name="bell" size={18} /></span>
+      <span className="grow">
+        <strong>Don't miss calls and messages</strong>
+        <small className="muted">{st === "install" ? "On iPhone, tap Share → Add to Home Screen, open Porthio from your Home Screen, then turn on notifications." : "Turn on notifications to hear when someone calls or messages you."}</small>
+      </span>
+      {st === "off" && <button className="btn sm primary" onClick={async () => setSt(await enableNotify())}>Turn on</button>}
+      <button className="icon-btn" onClick={close} aria-label="Not now"><Icon name="x" size={16} /></button>
+    </div>
   );
 }
