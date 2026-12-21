@@ -150,7 +150,8 @@ supabase/functions/          Paystack edge functions
 src/pages/                   screens (Chats, Group, Events, Tickets, Me, Admin...)
 src/components/group/        chat, polls, files, schedule, group info
 src/lib/                     Supabase client, login, helpers
-public/                      icons, app manifest, offline support, Cloudflare routing
+public/                      icons, app manifest, offline support, security headers
+wrangler.jsonc               Cloudflare hosting settings (page routing)
 ```
 
 ## Later

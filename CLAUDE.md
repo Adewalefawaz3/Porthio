@@ -4,7 +4,7 @@ Porthio is a browser-first campus group chat + event tickets app.
 - Frontend: Vite + React + TypeScript (static SPA). `npm run build` outputs `dist/`.
 - Backend: Supabase. The whole database is `supabase/schema.sql` (run ONCE on a fresh project).
 - Paystack edge functions are in `supabase/functions/` (deploy with `--no-verify-jwt`).
-- Hosting: Cloudflare Pages (`public/_redirects` gives SPA routing).
+- Hosting: Cloudflare Workers static assets (`wrangler.jsonc`, SPA fallback). Deploy command: `npx wrangler deploy`. Do not add a `_redirects` file (Workers reject `/* /index.html 200`).
 - README.md is the human setup guide. Follow it for any setup or deploy task.
 
 Rules
