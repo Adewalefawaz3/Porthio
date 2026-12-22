@@ -13,6 +13,14 @@ export default function Auth() {
   const next = safeNext(params.get("next"));
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(params.get("mode") === "signup" ? "signup" : "signin");
   const [name, setName] = useState("");
+  const [uname, setUname] = useState("");
+  const [unameOk, setUnameOk] = useState<null | boolean>(null);
+  useEffect(() => { // live "is this username free?" check
+    const u = uname.trim().toLowerCase();
+    if (!/^[a-z0-9_.]{3,20}$/.test(u)) { setUnameOk(null); return; }
+    const t = setTimeout(() => rpcCall<boolean>("username_available", { _u: u }).then(setUnameOk).catch(() => setUnameOk(null)), 350);
+    return () => clearTimeout(t);
+  }, [uname]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [school, setSchool] = useState("");
@@ -45,10 +53,12 @@ export default function Auth() {
       if (password.length < 8) throw new Error("Use a password of at least 8 characters");
       setSharedDevice(mode === "signin" ? shared : false);
       if (mode === "signup") {
-        if (name.trim().length < 2) throw new Error("Enter your full name");
+        const un = uname.trim().toLowerCase().replace(/^@/, "");
+        if (!/^[a-z0-9_.]{3,20}$/.test(un)) throw new Error("Pick a username: 3 to 20 letters, numbers, dots or underscores");
+        if (unameOk === false) throw new Error("That username is taken. Try another one.");
         const { data, error } = await supabase.auth.signUp({
           email: em, password,
-          options: { data: { display_name: name.trim(), school: school.trim() || undefined }, emailRedirectTo: window.location.origin + next },
+          options: { data: { username: un, display_name: name.trim() || un, school: school.trim() || undefined }, emailRedirectTo: window.location.origin + next },
         });
         if (error) throw error;
         if (!data.session) { setNotice("Almost done. We sent a confirmation link to " + em + ". Open it, then sign in."); setMode("signin"); return; }
@@ -97,9 +107,19 @@ export default function Auth() {
 
         <form onSubmit={submit} className="stack">
           {mode === "signup" && (
-            <label className="field"><span>Full name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="e.g. Adewale Fawaz" required />
-            </label>
+            <>
+              <label className="field"><span>Username</span>
+                <span className="un-wrap">
+                  <span className="un-at">@</span>
+                  <input value={uname} onChange={(e) => setUname(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20))} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="yourname" required />
+                  {unameOk === true && <span className="un-ok"><Icon name="check" size={16} /></span>}
+                </span>
+                <small className={unameOk === false ? "danger-text" : "muted"}>{unameOk === false ? "Taken. Try another one." : unameOk ? "Available" : "This is how people find and mention you. Letters, numbers, . and _"}</small>
+              </label>
+              <label className="field"><span>Name <em className="muted">(optional)</em></span>
+                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="Shown in chats, e.g. Adewale" />
+              </label>
+            </>
           )}
           <label className="field"><span>Email address</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />

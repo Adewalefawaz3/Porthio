@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "./Events";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
@@ -14,10 +15,10 @@ export default function Manage() {
   const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
   useEffect(() => { load(); }, [load]);
   if (d === undefined) return <Shell hideNav><Spinner /></Shell>;
-  if (!d || !d.is_manager) return <Shell><div className="page narrow center"><h2>Not available</h2><p className="muted">Only the organizer and helpers can manage this event.</p><Link className="btn" to="/events">Events</Link></div></Shell>;
+  if (!d || !d.is_manager) return <Shell><div className="page narrow center"><h2>Not available</h2><p className="muted">Only the organiser and helpers can manage this event.{d?.can_scan ? " You can still scan tickets." : ""}</p>{d?.can_scan && <Link className="btn primary" to={`/scan/${id}`}>Scan tickets</Link>}<Link className="btn" to="/events">Events</Link></div></Shell>;
   const org = d.is_organizer;
   const items: { id: T; label: string }[] = org
-    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "promoters", label: "Promoters" }, { id: "helpers", label: "Helpers" }]
+    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "promoters", label: "Promoters" }, { id: "helpers", label: "Team" }]
     : [{ id: "people", label: "Attendees" }];
   const current = org ? tab : "people";
   return (
@@ -40,11 +41,12 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
   const [sales, setSales] = useState<any[] | null>(null);
   useEffect(() => { rpc<any[]>("event_sales", { _event: e.id }).then(setSales).catch(() => setSales([])); }, [e.id]);
   async function setStatus(status: string) {
-    const msg = status === "published" ? "Publish this event? People can see it and get tickets." : status === "cancelled" ? "Cancel this event? Ticket holders will see it as cancelled. Refunds are handled by you." : "Move back to draft? The page will be hidden.";
+    const first = status === "published" && !e.approved_at;
+    const msg = first ? "Send this event for review? The Porthio team checks new events, usually within a few hours, then it goes live." : status === "published" ? "Publish this event again? People can see it and get tickets." : status === "cancelled" ? "Cancel this event? Ticket holders will see it as cancelled. Refunds are handled by you." : "Hide this event? It goes back to draft.";
     if (!confirm(msg)) return;
     const { error } = await supabase.from("events").update({ status }).eq("id", e.id);
     if (error) return toast(errText(error), "err");
-    toast("Updated", "ok"); reload();
+    toast(first ? "Sent for review. We'll publish it once it's checked." : "Updated", "ok"); reload();
   }
   const gross = (sales || []).reduce((n, s) => n + Number(s.gross_kobo), 0);
   const fee = (sales || []).reduce((n, s) => n + Number(s.fee_kobo), 0);
@@ -52,10 +54,14 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
   return (
     <div className="stack">
       <div className="card stack">
-        <div className="row between"><strong>Status</strong><span className={"pill " + (e.status === "published" ? "accent" : "")}>{e.status}</span></div>
+        <div className="row between"><strong>Status</strong><span className={"pill st-" + e.status + (e.status === "published" ? " accent" : "")}>{STATUS_LABEL[e.status] || e.status}</span></div>
+        {e.status === "pending" && <div className="notice">In review. The Porthio team checks new events before they go live. You'll see it here once it's approved.</div>}
+        {e.status === "rejected" && <div className="notice err"><b>Needs changes.</b> {e.review_note || "Edit the details and send it again."}</div>}
+        <PayoutNotice />
         <small className="muted">{dateTime(e.starts_at)} · {e.venue}</small>
         <div className="row gap wrap">
-          {e.status !== "published" && e.status !== "cancelled" && <button className="btn primary sm" onClick={() => setStatus("published")}>Publish</button>}
+          {(e.status === "draft" || e.status === "rejected") && <button className="btn primary sm" onClick={() => setStatus("published")}>{e.approved_at ? "Publish" : "Send for review"}</button>}
+          {e.status === "pending" && <button className="btn sm" onClick={() => setStatus("draft")}>Withdraw</button>}
           {e.status === "published" && <button className="btn sm" onClick={() => setStatus("draft")}>Unpublish</button>}
           {e.status !== "cancelled" && <button className="btn sm danger" onClick={() => setStatus("cancelled")}>Cancel event</button>}
           <Link className="btn sm" to={`/e/${e.id}/edit`}>Edit details</Link>
@@ -74,7 +80,7 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
         {gross > 0 && (
           <div className="money">
             <div className="row between"><span>Ticket sales</span><strong>{naira(gross)}</strong></div>
-            <div className="row between"><span>Porthio fee (5%)</span><span>-{naira(fee)}</span></div>
+            <div className="row between"><span>Porthio fee (4%)</span><span>-{naira(fee)}</span></div>
             <div className="row between"><span>Your payout</span><strong>{naira(gross - fee)}</strong></div>
             <small className="muted">Paystack's own charges are separate. Payouts are sent to you after the event.</small>
           </div>
@@ -166,29 +172,57 @@ function People({ id }: { id: string }) {
 
 function Helpers({ id }: { id: string }) {
   const [rows, setRows] = useState<any[] | null>(null);
-  const [email, setEmail] = useState("");
+  const [who, setWho] = useState("");
+  const [role, setRole] = useState<"scanner" | "helper">("scanner");
   const load = useCallback(() => rpc<any[]>("event_staff_list", { _event: id }).then(setRows).catch(() => setRows([])), [id]);
   useEffect(() => { load(); }, [load]);
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    try { const nm = await rpc<string>("add_event_staff", { _event: id, _email: email }); toast(`${nm} can now scan tickets`, "ok"); setEmail(""); load(); }
-    catch (err) { toast(errText(err), "err"); }
+    try {
+      const nm = await rpc<string>("add_event_staff", { _event: id, _who: who.trim(), _role: role });
+      toast(role === "scanner" ? `${nm} can now scan tickets` : `${nm} is now a helper`, "ok"); setWho(""); load();
+    } catch (err) { toast(errText(err), "err"); }
   }
   return (
     <div className="stack">
-      <p className="muted">Helpers can scan tickets at the door and see the attendee list. They can't change the event or see money.</p>
-      <form className="row gap" onSubmit={add}>
-        <input className="grow" type="email" placeholder="Helper's Porthio email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <button className="btn primary">Add</button>
-      </form>
-      {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="No helpers yet" /> : (
-        <ul className="list">{rows.map((r) => (
-          <li key={r.user_id} className="list-row static"><span className="grow">{r.display_name}</span>
-            <button className="link" onClick={async () => { await rpc("remove_event_staff", { _event: id, _user: r.user_id }).catch((e) => toast(errText(e), "err")); load(); }}>Remove</button></li>
-        ))}</ul>
+      <div className="card stack">
+        <strong>Add someone to your team</strong>
+        <div className="seg-cards">
+          <button type="button" className={"mode-card" + (role === "scanner" ? " on" : "")} onClick={() => setRole("scanner")}>
+            <span className="tile t-orange"><Icon name="scan" size={20} /></span>
+            <span className="grow"><strong>Scanner</strong><small>Can only scan tickets at the gate</small></span><span className="radio-dot" />
+          </button>
+          <button type="button" className={"mode-card" + (role === "helper" ? " on" : "")} onClick={() => setRole("helper")}>
+            <span className="tile t-blue"><Icon name="users" size={20} /></span>
+            <span className="grow"><strong>Helper</strong><small>Scans tickets and sees the guest list. No money, no editing.</small></span><span className="radio-dot" />
+          </button>
+        </div>
+        <form className="row gap" onSubmit={add}>
+          <input className="grow" placeholder="@username or email" value={who} onChange={(e) => setWho(e.target.value)} autoCapitalize="none" required />
+          <button className="btn primary">Add</button>
+        </form>
+        <small className="muted">They need a Porthio account. Each ticket can only be scanned once, whoever scans it.</small>
+      </div>
+      {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="No team yet" text="Add a scanner so someone else can check people in at the gate." /> : (
+        <div className="menu">{rows.map((r) => (
+          <div key={r.user_id} className="menu-row">
+            <span className={"tile " + (r.role === "scanner" ? "t-orange" : "t-blue")}><Icon name={r.role === "scanner" ? "scan" : "users"} size={18} /></span>
+            <span className="grow"><strong>{r.display_name}</strong><small className="muted">{r.username ? "@" + r.username + " · " : ""}{r.role === "scanner" ? "Scanner" : "Helper"}</small></span>
+            <button className="link danger-text" onClick={async () => { if (!confirm(`Remove ${r.display_name} from your team?`)) return; await rpc("remove_event_staff", { _event: id, _user: r.user_id }).catch((e) => toast(errText(e), "err")); load(); }}>Remove</button>
+          </div>
+        ))}</div>
       )}
     </div>
   );
+}
+
+function PayoutNotice() {
+  const [p, setP] = useState<any>(undefined);
+  useEffect(() => { supabase.from("organizer_payouts").select("bank_name, account_last4, account_name").maybeSingle().then(({ data }) => setP(data)); }, []);
+  if (p === undefined) return null;
+  return p
+    ? <small className="muted"><Icon name="check" size={13} /> Ticket money goes to {p.account_name} · {p.bank_name} ••{p.account_last4}. Porthio keeps 4%. <Link to="/me/payouts" className="link">Change</Link></small>
+    : <div className="notice"><b>Add your bank account</b> to sell paid tickets. Money goes straight to you, minus Porthio's 4%. <Link to="/me/payouts" className="link">Add payout account</Link></div>;
 }
 
 function Promoters({ id }: { id: string }) {

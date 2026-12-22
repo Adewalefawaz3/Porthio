@@ -29,6 +29,7 @@ const Me = lazy(() => import("./pages/Me"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Promote = lazy(() => import("./pages/Promote"));
 const Devices = lazy(() => import("./pages/Devices"));
+const Payouts = lazy(() => import("./pages/Payouts"));
 const Community = lazy(() => import("./pages/Community"));
 const NewCommunity = lazy(() => import("./pages/NewCommunity"));
 const CommunityInvite = lazy(() => import("./pages/NewCommunity").then((m) => ({ default: m.CommunityInvite })));
@@ -70,6 +71,7 @@ export default function App() {
             <Route path="/ops-w4zh29wbr3wm" element={<Admin />} />
             <Route path="/promote" element={<P><Promote /></P>} />
             <Route path="/me/devices" element={<P><Devices /></P>} />
+            <Route path="/me/payouts" element={<P><Payouts /></P>} />
             <Route path="/c/:id" element={<Community />} />
             <Route path="/cj/:code" element={<CommunityInvite />} />
             <Route path="/communities/new" element={<P><NewCommunity /></P>} />

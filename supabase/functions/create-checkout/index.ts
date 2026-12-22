@@ -37,6 +37,8 @@ Deno.serve(async (req) => {
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         email: order.email, amount: order.amount_kobo, currency: "NGN", reference, callback_url: callback,
+        // organiser's payout account: Paystack sends their share straight to them and keeps Porthio's 4%
+        ...(order.subaccount ? { subaccount: order.subaccount, bearer: "subaccount" } : {}),
         metadata: { event_id: order.event_id, ticket_type_id, user_id: user.id, custom_fields: [{ display_name: "Event", variable_name: "event", value: order.event_title }, { display_name: "Ticket", variable_name: "ticket", value: order.ticket_name }] },
       }),
     });

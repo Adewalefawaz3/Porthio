@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { naira } from "../lib/util";
+import EventCover from "../components/EventCover";
 import { Shell, PageHead } from "../components/Shell";
 import { Empty, ErrorBox, Icon, Spinner, Tabs, toast } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { errText, rpc } from "../lib/supabase";
-import { ago } from "../lib/util";
+import { ago, dateTime } from "../lib/util";
 
 type R = { id: string; target_type: "message" | "group" | "event"; target_id: string; reason: string; note: string | null; snapshot: any; status: string; reporter: string; created_at: string };
 
@@ -17,7 +18,7 @@ const NotFound = () => <Shell><div className="page narrow center stack"><h2>Page
 
 export default function Admin() {
   const { isAdmin, loading, session } = useAuth();
-  const [tab, setTab] = useState<"stats" | "reports">("stats");
+  const [tab, setTab] = useState<"stats" | "review" | "reports">("stats");
   useEffect(() => {
     const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow"; document.head.appendChild(m);
     const t = document.title; document.title = "Porthio";
@@ -29,8 +30,8 @@ export default function Admin() {
     <Shell hideNav>
       <PageHead title="Owner console" back="/me" />
       <div className="page">
-        <Tabs value={tab} onChange={setTab} items={[{ id: "stats", label: "Analytics" }, { id: "reports", label: "Reports" }]} />
-        {tab === "stats" ? <Stats /> : <Reports />}
+        <Tabs value={tab} onChange={setTab} items={[{ id: "stats", label: "Analytics" }, { id: "review", label: "Event reviews" }, { id: "reports", label: "Reports" }]} />
+        {tab === "stats" ? <Stats /> : tab === "review" ? <Reviews /> : <Reports />}
       </div>
     </Shell>
   );
@@ -143,6 +144,42 @@ function List({ title, icon, rows, total, unit, empty }: { title: string; icon: 
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+type Pending = { id: string; title: string; starts_at: string; venue: string | null; organizer_name: string; organizer_username: string | null; poster_path: string | null; category: string | null; description: string | null; submitted_at: string | null; paid: boolean };
+function Reviews() {
+  const [rows, setRows] = useState<Pending[] | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => { setError(""); rpc<Pending[]>("admin_pending_events").then(setRows).catch((e) => setError(errText(e))); }, []);
+  useEffect(() => { load(); }, [load]);
+  async function decide(id: string, approve: boolean) {
+    let note: string | null = null;
+    if (!approve) { note = prompt("What should the organiser change? (they'll see this)"); if (note === null) return; }
+    try { await rpc("admin_review_event", { _id: id, _approve: approve, _note: note }); toast(approve ? "Approved and live" : "Sent back to the organiser", "ok"); load(); }
+    catch (e) { toast(errText(e), "err"); }
+  }
+  if (error) return <ErrorBox error={error} onRetry={load} />;
+  if (!rows) return <Spinner />;
+  if (!rows.length) return <Empty title="Nothing to review" text="New events show up here before they go live." />;
+  return (
+    <div className="stack">
+      {rows.map((e) => (
+        <div key={e.id} className="card review-card">
+          <div className="rv-cover"><EventCover title={e.title} poster={e.poster_path} category={e.category} /></div>
+          <div className="stack grow">
+            <div><strong>{e.title}</strong><small className="muted block">{dateTime(e.starts_at)}{e.venue ? " · " + e.venue : ""}</small>
+              <small className="muted block">by {e.organizer_name}{e.organizer_username ? " (@" + e.organizer_username + ")" : ""}{e.paid ? " · paid tickets" : " · free"}{e.submitted_at ? " · sent " + ago(e.submitted_at) + " ago" : ""}</small></div>
+            {e.description && <p className="small rv-desc">{e.description}</p>}
+            <div className="row gap wrap">
+              <button className="btn primary sm" onClick={() => decide(e.id, true)}><Icon name="check" size={15} /> Approve</button>
+              <button className="btn sm danger" onClick={() => decide(e.id, false)}>Needs changes</button>
+              <Link className="btn sm" to={`/e/${e.id}`}>Open page</Link>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

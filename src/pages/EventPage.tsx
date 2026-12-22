@@ -118,6 +118,7 @@ export default function EventPage() {
       <PageHead title="" back={session ? "/events" : "/"}
         action={<>
           {d.is_manager && <Link to={`/e/${id}/manage`} className="btn sm">Manage</Link>}
+          {!d.is_manager && d.can_scan && <Link to={`/scan/${id}`} className="btn primary sm">Scan tickets</Link>}
           <button className="icon-btn" aria-label="Share" onClick={async () => { if ((await shareOrCopy(e.title, shareUrl)) === "copied") toast(profile?.promo_code ? "Your promoter link is copied" : "Link copied"); }}><Icon name="share" /></button>
         </>} />
       <article className="page narrow event-page with-buybar">
@@ -127,7 +128,9 @@ export default function EventPage() {
         </div>
 
         {e.status === "cancelled" && <div className="notice err">This event was cancelled.</div>}
-        {e.status === "draft" && <div className="notice">Draft: only you and your helpers can see this page. Publish it from Manage.</div>}
+        {e.status === "draft" && <div className="notice">Draft: only you and your team can see this page. Send it for review from Manage.</div>}
+        {e.status === "pending" && <div className="notice">In review: the Porthio team is checking this event. It goes live once approved.</div>}
+        {e.status === "rejected" && <div className="notice err">Needs changes: {e.review_note || "edit the event and send it again."}</div>}
         {ended && e.status !== "cancelled" && <div className="notice">This event has ended.</div>}
 
         <div>

@@ -6,7 +6,7 @@ import { Avatar, Icon, Sheet, Wordmark, toast } from "../components/ui";
 import { dataSaver, setDataSaver } from "../lib/datasaver";
 import { disableNotify, enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { useAuth } from "../lib/auth";
-import { errText, isSharedDevice, supabase } from "../lib/supabase";
+import { errText, isSharedDevice, rpc, supabase } from "../lib/supabase";
 import { applyTheme, getTheme } from "../lib/theme";
 
 let deferredPrompt: any = null;
@@ -17,6 +17,7 @@ export default function Me() {
   const { session, profile, refreshProfile, signOut } = useAuth();
   const [name, setName] = useState(profile?.display_name || "");
   const [school, setSchool] = useState(profile?.school || "");
+  const [uname, setUname] = useState(profile?.username || "");
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "profile" | "password">(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -38,13 +39,16 @@ export default function Me() {
   const [theme, setTheme] = useState(getTheme);
   const [pw, setPw] = useState({ old: "", next: "" });
   const [canInstall, setCanInstall] = useState(!!deferredPrompt);
-  useEffect(() => { setName(profile?.display_name || ""); setSchool(profile?.school || ""); }, [profile]);
+  useEffect(() => { setName(profile?.display_name || ""); setSchool(profile?.school || ""); setUname(profile?.username || ""); }, [profile]);
   useEffect(() => { const h = () => setCanInstall(true); window.addEventListener("beforeinstallprompt", h); return () => window.removeEventListener("beforeinstallprompt", h); }, []);
   const email = session?.user.email || "";
   const hasPassword = (session?.user.identities || []).some((i) => i.provider === "email");
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
+    if (uname.trim() && uname.trim() !== profile?.username) {
+      try { await rpc("set_username", { _u: uname.trim() }); } catch (err) { setBusy(false); return toast(errText(err), "err"); }
+    }
     const { error } = await supabase.from("profiles").update({ display_name: name.trim(), school: school.trim() || null }).eq("id", session!.user.id);
     setBusy(false);
     if (error) return toast(errText(error), "err");
@@ -88,6 +92,7 @@ export default function Me() {
           <input ref={photoRef} type="file" accept="image/*" hidden onChange={setPhoto} />
           <div className="grow">
             <strong className="pc-name">{profile?.display_name}</strong>
+            {profile?.username && <small className="pc-handle block">@{profile.username}</small>}
             <small className="muted block">{email}</small>
             {profile?.school && <small className="muted block">{profile.school}</small>}
           </div>
@@ -100,6 +105,7 @@ export default function Me() {
           <Row to="/tickets" icon="ticket" tone="t-orange" title="My tickets" sub="Show the QR code at the gate" />
           <Row to="/events?tab=saved" icon="heart" tone="t-pink" title="Saved events" />
           <Row to="/events?tab=mine" icon="calendar" tone="t-blue" title="Events I'm hosting" sub="Sales, guests and check-in" />
+          <Row to="/me/payouts" icon="ticket" tone="t-green" title="Payout account" sub="Where your ticket money goes" />
           <Row to="/promote" icon="sparkle" tone="t-purple" title="Promote and earn" sub={profile?.promo_code ? "Your code: " + profile.promo_code : "Share events with your code"} />
         </div>
 
@@ -135,7 +141,8 @@ export default function Me() {
 
       <Sheet open={sheet === "profile"} title="Edit profile" onClose={() => setSheet(null)}>
         <form className="stack" onSubmit={async (e) => { await save(e); setSheet(null); }}>
-          <label className="field"><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
+          <label className="field"><span>Username</span><span className="un-wrap"><span className="un-at">@</span><input value={uname} onChange={(e) => setUname(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20))} autoCapitalize="none" spellCheck={false} required minLength={3} /></span></label>
+          <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
           {profile?.avatar_path && <button type="button" className="link" onClick={async () => { await supabase.from("profiles").update({ avatar_path: null }).eq("id", session!.user.id); await refreshProfile(); toast("Photo removed"); }}>Remove profile photo</button>}
           <label className="field"><span>School, work or community <em className="muted">(optional)</em></span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. University of Ilorin" /></label>
           <button className="btn primary block" disabled={busy}>Save changes</button>

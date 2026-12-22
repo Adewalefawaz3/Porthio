@@ -97,7 +97,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <h2>Groups and communities</h2>
       <p>Group owners and admins manage their groups, including who can join and who is removed. Porthio may remove content or groups that break our guidelines or the law.</p>
       <h2>Events and tickets</h2>
-      <p>Organisers are responsible for their events, including what they promise, ticket prices, refunds and safety. Porthio charges a 5% fee on paid tickets. Payments are processed by Paystack. If an event is cancelled, refunds are handled by the organiser.</p>
+      <p>Organisers are responsible for their events, including what they promise, ticket prices, refunds and safety. Porthio charges a 4% fee on paid tickets. Payments are processed by Paystack, which pays organisers directly to the bank account they add. If an event is cancelled, refunds are handled by the organiser.</p>
       <h2>Ending your account</h2>
       <p>You can stop using Porthio at any time. We may suspend accounts that break these terms.</p>
       <h2>The service</h2>

@@ -4,7 +4,7 @@ import { Shell, PageHead } from "../components/Shell";
 import { errText, rpc } from "../lib/supabase";
 import { timeOnly } from "../lib/util";
 
-type Result = { result: "ok" | "already" | "invalid" | "cancelled"; name?: string; ticket?: string; checked_in_at?: string; code?: string };
+type Result = { result: "ok" | "already" | "invalid" | "cancelled"; name?: string; ticket?: string; checked_in_at?: string; code?: string; by?: string };
 
 export default function Scan() {
   const { id = "" } = useParams();
@@ -63,13 +63,13 @@ export default function Scan() {
   const title = { ok: "Checked in", already: "Already used", invalid: "Not a valid ticket", cancelled: "Ticket cancelled" }[res?.result || "invalid"];
   return (
     <Shell hideNav>
-      <PageHead title="Scan tickets" back={`/e/${id}/manage`} />
+      <PageHead title="Scan tickets" back={`/e/${id}`} />
       <div className="page narrow stack">
         {res && (
           <div className={"scan-result " + tone} role="status">
             <strong>{title}</strong>
             {res.name && <span>{res.name} · {res.ticket}</span>}
-            {res.result === "already" && res.checked_in_at && <span>First scanned at {timeOnly(res.checked_in_at)}</span>}
+            {res.result === "already" && res.checked_in_at && <span>This ticket was already used at {timeOnly(res.checked_in_at)}{res.by ? ` (scanned by ${res.by})` : ""}. Don't let them in again.</span>}
           </div>
         )}
         {err && <div className="notice err">{err}</div>}

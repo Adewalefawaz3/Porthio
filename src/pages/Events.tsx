@@ -8,7 +8,8 @@ import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { dateTime, naira } from "../lib/util";
 
-type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string };
+type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string; my_role?: string };
+export const STATUS_LABEL: Record<string, string> = { draft: "Draft", pending: "In review", published: "Live", rejected: "Needs changes", cancelled: "Cancelled" };
 
 const dd = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", ...o }).format(new Date(iso));
 
@@ -28,7 +29,7 @@ export function EventCard({ e }: { e: Ev }) {
         <small className="muted ellipsis">{[e.venue, e.school].filter(Boolean).join(" · ")}</small>
         <div className="row gap-xs">
           {e.sold_out && <span className="pill warn">Sold out</span>}
-          {e.status && e.status !== "published" && <span className="pill">{e.status}</span>}
+          {e.status && e.status !== "published" && <span className="pill">{STATUS_LABEL[e.status] || e.status}</span>}
         </div>
       </div>
     </Link>
@@ -109,7 +110,10 @@ export default function Events() {
         )}
         <div className="event-grid">
           {rows?.map((e) => tab === "mine"
-            ? <Link key={e.id} to={`/e/${e.id}/manage`} className="card row between"><span><strong>{e.title}</strong><br /><small className="muted">{dateTime(e.starts_at)}</small></span><span className="pill">{e.status}</span></Link>
+            ? <Link key={e.id} to={e.my_role === "scanner" ? `/scan/${e.id}` : `/e/${e.id}/manage`} className="card row between mine-row">
+                <span><strong>{e.title}</strong><br /><small className="muted">{dateTime(e.starts_at)}{e.my_role && e.my_role !== "organizer" ? ` · You're a ${e.my_role}` : ""}</small></span>
+                {e.my_role === "scanner" ? <span className="pill accent"><Icon name="scan" size={14} /> Scan</span> : <span className={"pill st-" + e.status}>{STATUS_LABEL[e.status || ""] || e.status}</span>}
+              </Link>
             : <EventCard key={e.id} e={e} />)}
         </div>
       </div>

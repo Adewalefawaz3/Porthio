@@ -1113,3 +1113,22 @@ button.choice-card.on svg { color: var(--primary); }
 .chat-sub { display: block; max-width: 100%; }
 .feed-bg .cover-fallback .cf-icon { top: auto !important; right: auto !important; position: absolute; left: 50%; top: 38% !important; transform: translate(-50%, -50%); font-size: 7rem; opacity: .9; }
 .feed-blur .cf-icon { display: none; }
+.un-wrap { position: relative; display: flex; align-items: center; }
+.un-wrap input { padding-left: 32px; width: 100%; }
+.un-at { position: absolute; left: 14px; color: var(--text-2); font-weight: 600; pointer-events: none; }
+.un-ok { position: absolute; right: 12px; color: var(--success); display: grid; }
+.pc-handle { color: var(--primary); font-weight: 600; font-size: .85rem; }
+.payout-card { display: flex; align-items: center; gap: 12px; }
+.input-like { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.bank-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 6px; }
+.bank-list button { text-align: left; padding: 11px 14px; background: var(--card); border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; cursor: pointer; }
+.bank-list button:hover { background: var(--surface); }
+.bank-list small { padding: 10px 14px; }
+.notice.ok { background: color-mix(in srgb, var(--success) 14%, transparent); border-color: color-mix(in srgb, var(--success) 40%, transparent); display: flex; gap: 8px; align-items: center; }
+.pill.st-pending { background: color-mix(in srgb, #F59E0B 22%, transparent); color: #F59E0B; }
+.pill.st-rejected { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.mine-row .pill { display: inline-flex; align-items: center; gap: 4px; }
+.review-card { display: flex; gap: 14px; align-items: flex-start; }
+.rv-cover { width: 88px; height: 110px; border-radius: 12px; overflow: hidden; flex-shrink: 0; }
+.rv-cover > * { width: 100%; height: 100%; object-fit: cover; }
+.rv-desc { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }

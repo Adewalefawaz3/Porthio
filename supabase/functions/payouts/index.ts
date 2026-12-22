@@ -1,0 +1,67 @@
+// Organiser payout account (Paystack subaccount): list banks, check an account name, save.
+// Secrets needed: PAYSTACK_SECRET_KEY (set in Supabase). Porthio keeps 4% of each paid ticket;
+// the rest is settled by Paystack straight to the organiser's bank.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const PLATFORM_PERCENT = 4;
+const h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: h });
+let banksCache: { at: number; list: unknown[] } | null = null;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: h });
+  try {
+    const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
+    if (!secret) return json({ error: "Payments are not set up yet." }, 503);
+    const ps = (path: string, init: RequestInit = {}) =>
+      fetch("https://api.paystack.co" + path, { ...init, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" } }).then((r) => r.json());
+
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: { user } } = token ? await admin.auth.getUser(token) : { data: { user: null } };
+    if (!user) return json({ error: "Please sign in first." }, 401);
+
+    const body = await req.json().catch(() => ({}));
+    const action = body.action;
+
+    if (action === "banks") {
+      if (!banksCache || Date.now() - banksCache.at > 6 * 3600e3) {
+        const out = await ps("/bank?country=nigeria&currency=NGN&perPage=200");
+        const list = (out.data || []).filter((b: any) => b.active !== false && !b.is_deleted).map((b: any) => ({ code: b.code, name: b.name }));
+        banksCache = { at: Date.now(), list };
+      }
+      return json({ banks: banksCache.list });
+    }
+
+    const acct = String(body.account_number || "").replace(/\D/g, "");
+    const bank = String(body.bank_code || "");
+    if (action === "resolve" || action === "save") {
+      if (!/^\d{10}$/.test(acct) || !bank) return json({ error: "Enter the 10-digit account number and pick a bank." }, 400);
+      const r = await ps(`/bank/resolve?account_number=${acct}&bank_code=${encodeURIComponent(bank)}`);
+      if (!r.status || !r.data?.account_name) return json({ error: "We couldn't find that account. Check the number and bank." }, 400);
+      if (action === "resolve") return json({ account_name: r.data.account_name });
+
+      const { data: prof } = await admin.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+      const { data: existing } = await admin.from("organizer_payouts").select("subaccount_code").eq("user_id", user.id).maybeSingle();
+      const payload = {
+        business_name: `${(prof?.display_name || r.data.account_name).slice(0, 60)} (Porthio)`,
+        settlement_bank: bank, account_number: acct, percentage_charge: PLATFORM_PERCENT,
+        description: `Porthio organiser ${user.id}`,
+      };
+      const sub = existing?.subaccount_code
+        ? await ps(`/subaccount/${existing.subaccount_code}`, { method: "PUT", body: JSON.stringify(payload) })
+        : await ps("/subaccount", { method: "POST", body: JSON.stringify(payload) });
+      if (!sub.status) return json({ error: sub.message || "Paystack couldn't save this account. Try again." }, 400);
+      const banks = banksCache?.list as { code: string; name: string }[] | undefined;
+      const bankName = sub.data?.settlement_bank || banks?.find((b) => b.code === bank)?.name || "Bank";
+      const row = { user_id: user.id, bank_code: bank, bank_name: bankName, account_name: r.data.account_name, account_last4: acct.slice(-4), subaccount_code: sub.data.subaccount_code || existing?.subaccount_code, updated_at: new Date().toISOString() };
+      const { error } = await admin.from("organizer_payouts").upsert(row);
+      if (error) throw error;
+      return json({ ok: true, bank_name: row.bank_name, account_name: row.account_name, account_last4: row.account_last4 });
+    }
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    console.error(e);
+    return json({ error: "Something went wrong. Try again." }, 500);
+  }
+});

@@ -134,7 +134,7 @@ export default function EventForm() {
             </div>
           ))}
           <button type="button" className="btn" onClick={() => setTypes([...types, { name: "", price: "0", quantity: "50" }])}><Icon name="plus" size={18} /> Add another ticket</button>
-          <div className="notice">{PAYMENTS_ENABLED ? "Paid tickets: Porthio keeps 5% per ticket. Free tickets have no fee." : "Free tickets only for now. Paid tickets switch on once payments are set up."}</div>
+          <div className="notice">{PAYMENTS_ENABLED ? "Paid tickets: Porthio keeps 4% per ticket and Paystack pays the rest straight to your bank. Free tickets have no fee." : "Free tickets only for now. Paid tickets switch on once payments are set up."}</div>
         </>}
 
         {stepName === "Review" && (
