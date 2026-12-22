@@ -1161,3 +1161,46 @@ button.choice-card.on svg { color: var(--primary); }
 .skel-l1 { height: 13px; width: 45%; }
 .skel-l2 { height: 11px; width: 75%; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ===== Porthio Ops (admin console): its own look, separate from the app ===== */
+.ops-mode body { background: #0B1020; }
+.ops { --bg: #0B1020; --card: #121A2E; --surface: #18223A; --elev: #1B2540; --border: #24304D; --text: #E6EBF5; --text-2: #8F9BB7; --primary: #4F8CFF; --primary-soft: rgba(79,140,255,.14); --grad: linear-gradient(135deg,#3B6FE0,#4F8CFF);
+  min-height: 100dvh; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; }
+.ops .btn.primary { background: var(--primary); box-shadow: none; }
+.ops-center { display: grid; place-items: center; padding: 20px; }
+.ops-login { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 28px; }
+.ops-login h1 { font-size: 1.4rem; margin: 6px 0 0; }
+.ops-login p { margin: 0; }
+.ops-brand { display: flex; align-items: center; gap: 10px; font-family: Poppins, sans-serif; font-size: 1.05rem; }
+.ops-brand b { color: var(--primary); font-weight: 700; }
+.ops-app { display: grid; grid-template-columns: 240px 1fr; }
+.ops-side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; padding: 20px 14px; background: #0E1528; border-right: 1px solid var(--border); }
+.ops-side nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.ops-side nav button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 0; background: none; color: var(--text-2); font: inherit; font-weight: 500; cursor: pointer; text-align: left; }
+.ops-side nav button:hover { background: var(--surface); color: var(--text); }
+.ops-side nav button.on { background: var(--primary-soft); color: var(--primary); }
+.ops-me { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 14px; }
+.ops-main { min-width: 0; }
+.ops-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 16px 28px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.ops-top h1 { font-size: 1.15rem; margin: 0; flex: 1; font-family: Inter, sans-serif; }
+.ops-env { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); background: var(--primary-soft); padding: 4px 10px; border-radius: 999px; }
+.ops-body { padding: 24px 28px 48px; max-width: 1180px; }
+.ops-burger, .ops-scrim { display: none; }
+.ops .an-tile.big { background: var(--grad); }
+.ops .bars span { background: var(--primary); }
+.ops .an-li > i { background: var(--grad); }
+.ops-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+.ops-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ops-table th { text-align: left; font-weight: 600; color: var(--text-2); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ops-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; white-space: nowrap; }
+.ops-table tr:hover td { background: var(--card); }
+.ops-tag { margin-left: 6px; font-size: .68rem; padding: 2px 7px; }
+@media (max-width: 860px) {
+  .ops-app { grid-template-columns: 1fr; }
+  .ops-side { position: fixed; z-index: 30; left: 0; top: 0; width: 260px; transform: translateX(-100%); transition: transform .25s ease; }
+  .menu-open .ops-side { transform: none; }
+  .menu-open .ops-scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,.5); }
+  .ops-burger { display: grid; }
+  .ops-top { padding: 12px 16px; }
+  .ops-body { padding: 16px; }
+}

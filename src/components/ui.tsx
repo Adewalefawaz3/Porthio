@@ -163,6 +163,7 @@ const PATHS: Record<string, string> = {
   chevron: "M9 6l6 6-6 6",
   laptop: "M5 6h14v10H5zM3 19h18",
   compass: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z",
+  menu: "M4 6h16M4 12h16M4 18h16",
   chart: "M5 20V10M12 20V4M19 20v-7",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01",

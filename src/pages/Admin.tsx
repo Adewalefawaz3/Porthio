@@ -2,38 +2,172 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { naira } from "../lib/util";
 import EventCover from "../components/EventCover";
-import { Shell, PageHead } from "../components/Shell";
-import { Empty, ErrorBox, Icon, Spinner, Tabs, toast } from "../components/ui";
-import { useAuth } from "../lib/auth";
-import { errText, rpc } from "../lib/supabase";
+import { Empty, ErrorBox, Icon, Logo, Spinner, Tabs, toast } from "../components/ui";
+import { errText } from "../lib/supabase";
+import { arpc, ops } from "../lib/adminClient";
 import { ago, dateTime } from "../lib/util";
 
 type R = { id: string; target_type: "message" | "group" | "event"; target_id: string; reason: string; note: string | null; snapshot: any; status: string; reporter: string; created_at: string };
 
-/** Hidden owner console. Its address is secret, it isn't linked anywhere, and anyone who isn't a
- * platform admin just sees "Page not found". The database also refuses the data to non-admins. */
-// Address: /ops-w4zh29wbr3wm (set in App.tsx). Keep it private.
+/** Porthio Ops: the owner console. It lives at a secret address, is not linked anywhere,
+ * and has its own sign-in (separate from the app). Only platform admins get in; the database
+ * refuses the data to anyone else. Address: /ops-w4zh29wbr3wm (set in App.tsx). Keep it private. */
 
-const NotFound = () => <Shell><div className="page narrow center stack"><h2>Page not found</h2><Link className="btn primary" to="/">Go home</Link></div></Shell>;
+type Sec = "overview" | "review" | "reports" | "users" | "admins";
+const NAV: { id: Sec; label: string; icon: string }[] = [
+  { id: "overview", label: "Overview", icon: "chart" },
+  { id: "review", label: "Event reviews", icon: "calendar" },
+  { id: "reports", label: "Reports", icon: "flag" },
+  { id: "users", label: "Users", icon: "users" },
+  { id: "admins", label: "Admins", icon: "shield" },
+];
 
 export default function Admin() {
-  const { isAdmin, loading, session } = useAuth();
-  const [tab, setTab] = useState<"stats" | "review" | "reports">("stats");
+  const [state, setState] = useState<"loading" | "out" | "denied" | "in">("loading");
+  const [email, setEmail] = useState("");
+  const [sec, setSec] = useState<Sec>(() => { try { return (sessionStorage.getItem("ops.sec") as Sec) || "overview"; } catch { return "overview"; } });
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
     const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow"; document.head.appendChild(m);
-    const t = document.title; document.title = "Porthio";
-    return () => { m.remove(); document.title = t; };
+    const t = document.title; document.title = "Porthio Ops";
+    document.documentElement.classList.add("ops-mode");
+    return () => { m.remove(); document.title = t; document.documentElement.classList.remove("ops-mode"); };
   }, []);
-  if (loading) return <Shell hideNav><Spinner /></Shell>;
-  if (!session || !isAdmin) return <NotFound />;
+  const check = useCallback(async () => {
+    const { data } = await ops.auth.getSession();
+    const s = data.session;
+    if (!s) { setState("out"); return; }
+    setEmail(s.user.email || "");
+    const { data: a } = await ops.from("platform_admins").select("user_id").eq("user_id", s.user.id).maybeSingle();
+    setState(a ? "in" : "denied");
+  }, []);
+  useEffect(() => { check(); const { data } = ops.auth.onAuthStateChange(() => { check(); }); return () => data.subscription.unsubscribe(); }, [check]);
+  function go(s: Sec) { setSec(s); setMenu(false); try { sessionStorage.setItem("ops.sec", s); } catch { /* ignore */ } }
+
+  if (state === "loading") return <div className="ops ops-center"><Spinner /></div>;
+  if (state === "out") return <OpsLogin />;
+  if (state === "denied") return (
+    <div className="ops ops-center"><div className="ops-login">
+      <div className="ops-brand"><Logo size={30} /><span>Porthio <b>Ops</b></span></div>
+      <h1>No admin access</h1>
+      <p className="muted">{email} is a normal Porthio account. Sign in with an admin account.</p>
+      <button className="btn block" onClick={() => ops.auth.signOut()}>Use another account</button>
+    </div></div>
+  );
   return (
-    <Shell hideNav>
-      <PageHead title="Owner console" back="/me" />
-      <div className="page">
-        <Tabs value={tab} onChange={setTab} items={[{ id: "stats", label: "Analytics" }, { id: "review", label: "Event reviews" }, { id: "reports", label: "Reports" }]} />
-        {tab === "stats" ? <Stats /> : tab === "review" ? <Reviews /> : <Reports />}
+    <div className={"ops ops-app" + (menu ? " menu-open" : "")}>
+      <aside className="ops-side">
+        <div className="ops-brand"><Logo size={26} /><span>Porthio <b>Ops</b></span></div>
+        <nav>{NAV.map((n) => <button key={n.id} className={sec === n.id ? "on" : ""} onClick={() => go(n.id)}><Icon name={n.icon} size={18} />{n.label}</button>)}</nav>
+        <div className="ops-me"><small className="muted ellipsis">{email}</small><button className="btn sm ghost block" onClick={() => ops.auth.signOut()}><Icon name="logout" size={15} /> Sign out</button></div>
+      </aside>
+      <div className="ops-scrim" onClick={() => setMenu(false)} />
+      <main className="ops-main">
+        <header className="ops-top">
+          <button className="icon-btn ops-burger" onClick={() => setMenu(true)} aria-label="Menu"><Icon name="menu" /></button>
+          <h1>{NAV.find((n) => n.id === sec)?.label}</h1>
+          <span className="ops-env">Admin</span>
+        </header>
+        <div className="ops-body">
+          {sec === "overview" && <Stats />}
+          {sec === "review" && <Reviews />}
+          {sec === "reports" && <Reports />}
+          {sec === "users" && <Users />}
+          {sec === "admins" && <Admins />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function OpsLogin() {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const { error } = await ops.auth.signInWithPassword({ email: email.trim(), password: pw });
+    setBusy(false);
+    if (error) setErr(/invalid/i.test(error.message) ? "Wrong email or password" : error.message);
+  }
+  return (
+    <div className="ops ops-center">
+      <form className="ops-login" onSubmit={submit}>
+        <div className="ops-brand"><Logo size={30} /><span>Porthio <b>Ops</b></span></div>
+        <h1>Admin sign in</h1>
+        <p className="muted">For the Porthio team only. This is separate from your normal Porthio sign-in.</p>
+        <label className="field"><span>Admin email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></label>
+        <label className="field"><span>Password</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
+        {err && <div className="notice err">{err}</div>}
+        <button className="btn primary block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+      </form>
+    </div>
+  );
+}
+
+const rel = (iso: string) => { const a = ago(iso); return /^\d+\s?[a-z]+$/i.test(a) ? a + " ago" : a; };
+type U = { id: string; display_name: string; username: string | null; school: string | null; created_at: string; last_seen: string | null; location: string | null; is_admin: boolean; groups: number; tickets: number };
+function Users() {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<U[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { const t = setTimeout(() => { setError(""); arpc<U[]>("admin_users", { _q: q.trim() || null, _limit: 100 }).then(setRows).catch((e) => setError(errText(e))); }, 250); return () => clearTimeout(t); }, [q]);
+  return (
+    <div className="stack">
+      <label className="search-pill"><Icon name="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, @username or school" /></label>
+      {error && <ErrorBox error={error} />}
+      {!rows && !error && <Spinner />}
+      {rows && (
+        <div className="ops-table-wrap"><table className="ops-table">
+          <thead><tr><th>User</th><th>Joined</th><th>Last seen</th><th>Location</th><th>Groups</th><th>Tickets</th></tr></thead>
+          <tbody>{rows.map((u) => (
+            <tr key={u.id}>
+              <td><b>{u.display_name}</b>{u.is_admin && <span className="pill accent ops-tag">admin</span>}<small className="muted block">{u.username ? "@" + u.username : ""}{u.school ? " · " + u.school : ""}</small></td>
+              <td>{rel(u.created_at)}</td>
+              <td>{u.last_seen ? rel(u.last_seen) : "—"}</td>
+              <td>{u.location || "—"}</td>
+              <td>{u.groups}</td>
+              <td>{u.tickets}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
+type A = { user_id: string; display_name: string; username: string | null; is_me: boolean };
+function Admins() {
+  const [rows, setRows] = useState<A[] | null>(null);
+  const [who, setWho] = useState("");
+  const load = useCallback(() => arpc<A[]>("admin_list_admins").then(setRows).catch((e) => toast(errText(e), "err")), []);
+  useEffect(() => { load(); }, [load]);
+  async function set(w: string, on: boolean) {
+    if (!on && !confirm(`Remove admin access for ${w}?`)) return;
+    try { const nm = await arpc<string>("admin_set_admin", { _who: w, _on: on }); toast(on ? `${nm} is now an admin` : `${nm} is no longer an admin`, "ok"); setWho(""); load(); }
+    catch (e) { toast(errText(e), "err"); }
+  }
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <strong>Add an admin</strong>
+        <small className="muted">They need a Porthio account first. Use a separate account for admin work, not your personal one.</small>
+        <form className="row gap" onSubmit={(e) => { e.preventDefault(); set(who.trim(), true); }}>
+          <input className="grow" value={who} onChange={(e) => setWho(e.target.value)} placeholder="@username or email" required autoCapitalize="none" />
+          <button className="btn primary">Add</button>
+        </form>
       </div>
-    </Shell>
+      {!rows ? <Spinner /> : (
+        <div className="menu">{rows.map((a) => (
+          <div key={a.user_id} className="menu-row">
+            <span className="tile t-blue"><Icon name="shield" size={18} /></span>
+            <span className="grow"><strong>{a.display_name}{a.is_me ? " (you)" : ""}</strong><small className="muted">{a.username ? "@" + a.username : ""}</small></span>
+            <button className="link danger-text" onClick={() => set(a.username ? "@" + a.username : a.user_id, false)}>Remove</button>
+          </div>
+        ))}</div>
+      )}
+    </div>
   );
 }
 
@@ -52,7 +186,7 @@ function Stats() {
   const [days, setDays] = useState<"7" | "30" | "90">("30");
   const [st, setSt] = useState<St | null>(null);
   const [error, setError] = useState("");
-  const load = useCallback(() => { setError(""); rpc<St>("admin_stats", { _days: Number(days) }).then(setSt).catch((e) => setError(errText(e))); }, [days]);
+  const load = useCallback(() => { setError(""); arpc<St>("admin_stats", { _days: Number(days) }).then(setSt).catch((e) => setError(errText(e))); }, [days]);
   useEffect(() => { load(); }, [load]);
   if (error) return <ErrorBox error={error} onRetry={load} />;
   if (!st) return <Spinner />;
@@ -152,12 +286,12 @@ type Pending = { id: string; title: string; starts_at: string; venue: string | n
 function Reviews() {
   const [rows, setRows] = useState<Pending[] | null>(null);
   const [error, setError] = useState("");
-  const load = useCallback(() => { setError(""); rpc<Pending[]>("admin_pending_events").then(setRows).catch((e) => setError(errText(e))); }, []);
+  const load = useCallback(() => { setError(""); arpc<Pending[]>("admin_pending_events").then(setRows).catch((e) => setError(errText(e))); }, []);
   useEffect(() => { load(); }, [load]);
   async function decide(id: string, approve: boolean) {
     let note: string | null = null;
     if (!approve) { note = prompt("What should the organiser change? (they'll see this)"); if (note === null) return; }
-    try { await rpc("admin_review_event", { _id: id, _approve: approve, _note: note }); toast(approve ? "Approved and live" : "Sent back to the organiser", "ok"); load(); }
+    try { await arpc("admin_review_event", { _id: id, _approve: approve, _note: note }); toast(approve ? "Approved and live" : "Sent back to the organiser", "ok"); load(); }
     catch (e) { toast(errText(e), "err"); }
   }
   if (error) return <ErrorBox error={error} onRetry={load} />;
@@ -188,13 +322,13 @@ function Reports() {
   const [status, setStatus] = useState<"open" | "resolved" | "dismissed">("open");
   const [rows, setRows] = useState<R[] | null>(null);
   const [error, setError] = useState("");
-  const load = useCallback(() => { setRows(null); rpc<R[]>("admin_reports", { _status: status }).then(setRows).catch((e) => setError(errText(e))); }, [status]);
+  const load = useCallback(() => { setRows(null); arpc<R[]>("admin_reports", { _status: status }).then(setRows).catch((e) => setError(errText(e))); }, [status]);
   useEffect(() => { load(); }, [load]);
 
   async function act(r: R, st: string, action = "none") {
     const label = { none: st === "dismissed" ? "Dismiss this report?" : "Mark as resolved?", delete_message: "Delete this message for everyone?", remove_group: "Remove the whole group?", cancel_event: "Cancel this event?" }[action];
     if (!confirm(label)) return;
-    try { await rpc("resolve_report", { _id: r.id, _status: st, _action: action }); toast("Done", "ok"); load(); }
+    try { await arpc("resolve_report", { _id: r.id, _status: st, _action: action }); toast("Done", "ok"); load(); }
     catch (e) { toast(errText(e), "err"); }
   }
   const s = (r: R) => r.snapshot || {};

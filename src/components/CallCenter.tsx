@@ -95,7 +95,7 @@ export default function CallCenter() {
 
   useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 4500); return () => clearTimeout(t); }, [banner]);
 
-  if (!me) return null;
+  if (!me || loc.pathname.startsWith("/ops-")) return null; // the admin console has its own interface
   return <>
     {banner && (
       <button className="msg-banner" onClick={() => { setBanner(null); nav(`/g/${banner.gid}`); }}>
