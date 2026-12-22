@@ -146,7 +146,7 @@ export default function EventPage() {
 
         <button className={"ev-chat" + (canChat ? " open" : "")} onClick={canChat ? openChat : mainAction} disabled={busy === "chat"}>
           <span className="tile t-orange"><Icon name="chat" size={20} /></span>
-          <span className="grow"><strong>Official event chat</strong><small className="muted">{canChat ? "Meet other ticket holders and get updates from the organizer" : "Get a ticket to unlock the chat with other attendees"}</small></span>
+          <span className="grow"><strong>Official event chat</strong><small className="muted">{canChat ? "Meet other ticket holders and get updates from the organiser" : "Get a ticket to unlock the chat with other attendees"}</small></span>
           {canChat ? <span className="pill accent">Open</span> : <Icon name="lock" size={18} />}
         </button>
 
@@ -177,7 +177,7 @@ export default function EventPage() {
 
         <section>
           <h2 className="sec">Organised by</h2>
-          <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organizer on Porthio</small></span></div>
+          <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organiser on Porthio</small></span></div>
         </section>
       </article>
 

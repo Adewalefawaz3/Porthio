@@ -37,6 +37,74 @@ export default {
       return json({ iceServers: servers, ttl: 6 * 3600 });
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
+    // Link previews: when an event or invite link is shared on WhatsApp/X/Telegram, show its real title and poster.
+    const m = url.pathname.match(/^\/(e|j|cj)\/([A-Za-z0-9-]{4,40})\/?$/);
+    if (m && request.method === "GET") {
+      const page = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      try {
+        const meta = await previewFor(m[1], m[2], url, env);
+        if (meta) return withMeta(page, meta);
+      } catch { /* fall back to the plain page */ }
+      return page;
+    }
     return env.ASSETS.fetch(request);
   },
 };
+
+async function sb(env, fn, args) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_ANON_KEY, authorization: `Bearer ${env.SUPABASE_ANON_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify(args),
+    cf: { cacheTtl: 300, cacheEverything: false },
+  });
+  return r.ok ? r.json() : null;
+}
+const pub = (env, bucket, path) => (path ? `${env.SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}` : null);
+const clip = (t, n) => (t || "").replace(/\s+/g, " ").trim().slice(0, n);
+
+async function previewFor(kind, id, url, env) {
+  const fallbackImg = new URL("/og-image.png", url).toString();
+  if (kind === "e") {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    const d = await sb(env, "event_detail", { _id: id });
+    const e = d && d.event;
+    if (!e) return null;
+    const when = new Date(e.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const prices = (d.ticket_types || []).map((t) => t.price_kobo).filter((p) => p > 0);
+    const price = (d.ticket_types || []).some((t) => t.price_kobo === 0) ? "Free entry" : prices.length ? `From ₦${(Math.min(...prices) / 100).toLocaleString("en-NG")}` : "";
+    return {
+      title: `${e.title} · Porthio`,
+      description: clip([when, e.venue, price].filter(Boolean).join(" · ") + (e.description ? ". " + e.description : ""), 200),
+      image: pub(env, "event-posters", e.poster_path) || fallbackImg,
+      url: url.toString(),
+    };
+  }
+  if (kind === "j") {
+    const rows = await sb(env, "invite_preview", { _code: id });
+    const g = rows && rows[0];
+    if (!g) return null;
+    return { title: `Join ${g.name} on Porthio`, description: clip(`${g.member_count} members. ${g.description || "Tap to join the group chat."}`, 200), image: pub(env, "avatars", g.avatar_path) || fallbackImg, url: url.toString() };
+  }
+  const rows = await sb(env, "community_preview", { _code: id });
+  const c = rows && rows[0];
+  if (!c) return null;
+  return { title: `${c.name} · Porthio community`, description: clip(`${c.member_count} members. ${c.description || "Tap to join."}`, 200), image: pub(env, "avatars", c.avatar_path) || fallbackImg, url: url.toString() };
+}
+
+function withMeta(page, meta) {
+  const set = (prop, val, attr = "property") => ({ element(el) { el.setAttribute("content", val); } });
+  let added = false;
+  return new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(meta.title); } })
+    .on('meta[name="description"]', set("description", meta.description))
+    .on('meta[property="og:title"]', set("og:title", meta.title))
+    .on('meta[property="og:description"]', set("og:description", meta.description))
+    .on('meta[property="og:image"]', set("og:image", meta.image))
+    .on("head", { element(el) {
+      if (added) return; added = true;
+      const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      el.append(`<meta property="og:url" content="${esc(meta.url)}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="twitter:image" content="${esc(meta.image)}">`, { html: true });
+    } })
+    .transform(new Response(page.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } }));
+}

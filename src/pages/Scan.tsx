@@ -79,7 +79,7 @@ export default function Scan() {
         {camOn && <button className="btn" onClick={() => setCamOn(false)}>Stop camera</button>}
         {camErr && <p className="muted">{camErr}</p>}
         <form className="row gap" onSubmit={(e) => { e.preventDefault(); if (code.trim()) { last.current = { v: "", t: 0 }; check(code.trim()); setCode(""); } }}>
-          <input className="grow code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Backup code, e.g. K7PQ2X" maxLength={12} autoCapitalize="characters" />
+          <input className="grow code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ticket code" maxLength={12} autoCapitalize="characters" />
           <button className="btn primary">Check</button>
         </form>
       </div>

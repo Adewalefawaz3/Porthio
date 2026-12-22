@@ -45,7 +45,7 @@ export default function Explore() {
   return (
     <Shell>
       <PageHead title="Explore" />
-      <div className="page">
+      <div className="page explore-page">
         <label className="search-pill"><Icon name="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search communities and events" aria-label="Search" /></label>
 
         {events && events.length > 0 && !cat && (

@@ -89,7 +89,7 @@ export default function EventForm() {
         <div className="steps" aria-hidden>{steps.map((n, i) => <span key={n} className={i <= step ? "on" : ""} />)}</div>
         <div className="step-head">
           <h2>{{ "Basics": "The basics", "Time & place": "Time and location", "Tickets": "Tickets and pricing", "Review": "Review and create" }[stepName]}</h2>
-          <p className="muted">{{ "Basics": "Name, poster and description. You can always edit later.", "Time & place": "A clear time and place helps people plan.", "Tickets": "Add at least one ticket: free or paid. You can add more later.", "Review": editing ? "Check everything, then save." : "Your event is saved as a draft. Publish it from the next screen when you're ready." }[stepName]}</p>
+          <p className="muted">{{ "Basics": "Name, poster and description. You can always edit later.", "Time & place": "A clear time and place helps people plan.", "Tickets": "Add at least one ticket: free or paid. You can add more later.", "Review": editing ? "Check everything, then save." : "Your event is saved as a draft. From the next screen, send it for a quick review and it goes live once approved." }[stepName]}</p>
         </div>
 
         {stepName === "Basics" && <>

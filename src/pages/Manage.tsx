@@ -18,8 +18,8 @@ export default function Manage() {
   if (!d || !d.is_manager) return <Shell><div className="page narrow center"><h2>Not available</h2><p className="muted">Only the organiser and helpers can manage this event.{d?.can_scan ? " You can still scan tickets." : ""}</p>{d?.can_scan && <Link className="btn primary" to={`/scan/${id}`}>Scan tickets</Link>}<Link className="btn" to="/events">Events</Link></div></Shell>;
   const org = d.is_organizer;
   const items: { id: T; label: string }[] = org
-    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Attendees" }, { id: "promoters", label: "Promoters" }, { id: "helpers", label: "Team" }]
-    : [{ id: "people", label: "Attendees" }];
+    ? [{ id: "overview", label: "Overview" }, { id: "tickets", label: "Tickets" }, { id: "people", label: "Guests" }, { id: "promoters", label: "Promo" }, { id: "helpers", label: "Team" }]
+    : [{ id: "people", label: "Guests" }];
   const current = org ? tab : "people";
   return (
     <Shell hideNav>
@@ -129,7 +129,7 @@ function TicketTypes({ id, reload }: { id: string; reload: () => void }) {
       <form className="card stack" onSubmit={add}>
         <strong>Add ticket type</strong>
         <div className="ticket-edit">
-          <input value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} placeholder="e.g. VIP" maxLength={60} required />
+          <label className="mini full"><span>Ticket name</span><input value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} placeholder="e.g. VIP" maxLength={60} required /></label>
           <label className="mini"><span>Price ₦</span><input type="number" min={0} step={50} value={nw.price} disabled={!PAYMENTS_ENABLED} onChange={(e) => setNw({ ...nw, price: e.target.value })} /></label>
           <label className="mini"><span>How many</span><input type="number" min={1} value={nw.quantity} onChange={(e) => setNw({ ...nw, quantity: e.target.value })} /></label>
         </div>

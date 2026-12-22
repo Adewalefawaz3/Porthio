@@ -1204,3 +1204,9 @@ button.choice-card.on svg { color: var(--primary); }
   .ops-top { padding: 12px 16px; }
   .ops-body { padding: 16px; }
 }
+
+/* ===== v14: review fixes ===== */
+.ticket-edit { flex-wrap: wrap; }
+.ticket-edit .mini.full { flex: 1 1 100%; }
+.chats-page, .page:has(.explore-list), .explore-page { padding-bottom: 110px; }
+.manage-tabs .tabs, .tabs { scrollbar-width: none; }

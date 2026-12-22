@@ -29,7 +29,7 @@ export default function Promote() {
           <small className="menu-label">How it works</small>
           <div className="menu-row"><span className="tile t-orange"><Icon name="share" size={18} /></span><span className="grow"><strong>Share any event</strong><small className="muted">Tap Share on an event page. Your code is added to the link automatically.</small></span></div>
           <div className="menu-row"><span className="tile t-blue"><Icon name="users" size={18} /></span><span className="grow"><strong>Friends get tickets</strong><small className="muted">Every ticket from your link is credited to you, even if they sign up first.</small></span></div>
-          <div className="menu-row"><span className="tile t-green"><Icon name="sparkle" size={18} /></span><span className="grow"><strong>Organizers see the leaderboard</strong><small className="muted">Top promoters can be rewarded with free entry, VIP or cash by the organizer.</small></span></div>
+          <div className="menu-row"><span className="tile t-green"><Icon name="sparkle" size={18} /></span><span className="grow"><strong>Organisers see the leaderboard</strong><small className="muted">Top promoters can be rewarded with free entry, VIP or cash by the organiser.</small></span></div>
         </div>
         <h2 className="sec">Your results</h2>
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="Nothing yet" text="Share an event to start." action={<Link className="btn primary" to="/events">Find events to share</Link>} /> : (
