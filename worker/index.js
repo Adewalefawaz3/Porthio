@@ -72,7 +72,9 @@ async function previewFor(kind, id, url, env) {
     if (!e) return null;
     const when = new Date(e.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const prices = (d.ticket_types || []).map((t) => t.price_kobo).filter((p) => p > 0);
-    const price = (d.ticket_types || []).some((t) => t.price_kobo === 0) ? "Free entry" : prices.length ? `From ₦${(Math.min(...prices) / 100).toLocaleString("en-NG")}` : "";
+    const hasFree = (d.ticket_types || []).some((t) => t.price_kobo === 0);
+    const from = prices.length ? `₦${(Math.min(...prices) / 100).toLocaleString("en-NG")}` : "";
+    const price = hasFree && from ? `Free or from ${from}` : hasFree ? "Free entry" : from ? `From ${from}` : "";
     return {
       title: `${e.title} · Porthio`,
       description: clip([when, e.venue, price].filter(Boolean).join(" · ") + (e.description ? ". " + e.description : ""), 200),
@@ -101,6 +103,7 @@ function withMeta(page, meta) {
     .on('meta[property="og:title"]', set("og:title", meta.title))
     .on('meta[property="og:description"]', set("og:description", meta.description))
     .on('meta[property="og:image"]', set("og:image", meta.image))
+    .on('meta[name="twitter:card"], meta[name^="twitter:"], meta[property="og:url"], meta[property="og:type"]', { element(el) { el.remove(); } })
     .on("head", { element(el) {
       if (added) return; added = true;
       const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
