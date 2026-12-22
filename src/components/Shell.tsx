@@ -34,8 +34,12 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+// The floating + only shows where creating is the main thing to do (not on Profile, Tickets or Events, which have their own buttons).
+const FAB_PAGES = ["/chats", "/explore"];
+
 export function Shell({ children, hideNav }: { children: ReactNode; hideNav?: boolean }) {
   const { session } = useAuth();
+  const loc = useLocation();
   const [create, setCreate] = useState(false);
   return (
     <div className={"shell" + (hideNav ? " no-nav" : "")}>
@@ -56,7 +60,7 @@ export function Shell({ children, hideNav }: { children: ReactNode; hideNav?: bo
           ))}
         </nav>
       )}
-      {session && !hideNav && <button className="fab" onClick={() => setCreate(true)} aria-label="Create: new group, join or event"><Icon name="plus" size={26} /></button>}
+      {session && !hideNav && FAB_PAGES.includes(loc.pathname) && <button className="fab" onClick={() => setCreate(true)} aria-label="Create: new group, join or event"><Icon name="plus" size={26} /></button>}
       {session && <CreateSheet open={create} onClose={() => setCreate(false)} />}
     </div>
   );

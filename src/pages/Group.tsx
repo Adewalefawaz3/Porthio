@@ -37,6 +37,14 @@ export default function Group() {
 
   useEffect(() => { setGroup(undefined); loadGroup(); loadMembers(); }, [loadGroup, loadMembers]);
   const myRole = members.get(me)?.role || "member";
+  // WhatsApp-style subtitle: "Tolu, Kemi, Ibrahim and you"
+  const memberLine = useMemo(() => {
+    const others = [...members.values()].filter((m) => m.user_id !== me).map((m) => (m.display_name || "Member").split(" ")[0]);
+    if (!members.size) return "Tap for group info";
+    if (!others.length) return "Only you so far · tap to invite people";
+    const shown = others.slice(0, 3).join(", ");
+    return others.length > 3 ? `${shown} and ${others.length - 3 + 1} others` : `${shown} and you`;
+  }, [members, me]);
   const isAdmin = myRole === "owner" || myRole === "admin";
 
   const loadRequests = useCallback(async () => {
@@ -121,7 +129,7 @@ export default function Group() {
           <button className="group-title" onClick={() => setInfo("members")}>
             <Avatar name={group.name} seed={group.id} path={group.avatar_path} size={40} />
             <span className="grow"><strong className="ellipsis">{group.community_id ? "# " : ""}{group.name}</strong>
-              <small className="muted ellipsis">{inCall ? `🔊 ${inCall} in voice chat` : group.community_id ? `${commName || "Community"} · ${members.size} in room` : `${members.size} ${members.size === 1 ? "member" : "members"}`}</small></span>
+              <small className="muted ellipsis">{inCall ? `🔊 ${inCall} on a call · tap the phone to join` : group.community_id ? `${commName || "Community"} · ${members.size} in this room` : memberLine}</small></span>
           </button>
           <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice call" title="Voice call"><Icon name="phone" /></button>
           <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "members" : "members")} aria-label="Group info">

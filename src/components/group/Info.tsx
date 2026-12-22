@@ -47,7 +47,6 @@ export default function Info({ ctx, open, tab, setTab, onClose, onChanged, reque
       <div className="ip-top">
         <button className="icon-btn" onClick={onClose} aria-label="Back"><Icon name="back" /></button>
         <span className="grow" />
-        <button className="icon-btn" onClick={() => setInvite(true)} aria-label="Invite link and QR code"><Icon name="link" /></button>
       </div>
       <div className="ip-scroll">
         <div className="ip-hero">
@@ -178,7 +177,7 @@ function Members({ ctx, onInvite, onChanged, requests }: { ctx: Ctx; onInvite: (
         <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="plus" size={18} /></span><span className="grow"><strong>Add members</strong><small className="muted">Share the invite link or QR code</small></span><Icon name="chevron" size={16} /></button>
         {ctx.isAdmin && (
           <button className="menu-row" onClick={() => setShowReq(!showReq)}><span className="tile t-blue"><Icon name="users" size={18} /></span>
-            <span className="grow"><strong>Join requests</strong><small className="muted">{requests ? `${requests} waiting for approval` : ctx.group.join_mode === "auto" ? "Off: members are auto-accepted" : "No one waiting"}</small></span>
+            <span className="grow"><strong>Join requests</strong><small className="muted">{requests ? `${requests} waiting` : ctx.group.join_mode === "auto" ? "Not needed: people join straight away" : "No one waiting"}</small></span>
             {requests > 0 ? <span className="unread-badge">{requests}</span> : <Icon name="chevron" size={16} />}</button>
         )}
         {showReq && ctx.isAdmin && <Requests ctx={ctx} onChanged={onChanged} />}
@@ -295,7 +294,7 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(g.name);
   const [desc, setDesc] = useState(g.description || "");
-  const [pick, setPick] = useState<null | "posting" | "slow" | "cat">(null);
+  const [pick, setPick] = useState<null | "posting" | "slow" | "cat" | "delete">(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [report, setReport] = useState<{ type: "group"; id: string } | null>(null);
@@ -315,64 +314,59 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
     <div className="stack">
       {admin && (
         <div className="menu">
-          <small className="menu-label">Group info</small>
-          <button className="menu-row" onClick={() => setEdit(true)}><span className="tile t-gray"><Icon name="edit" size={18} /></span><span className="grow"><strong>Name and description</strong><small className="muted ellipsis">{g.description || "Add a description"}</small></span><Icon name="chevron" size={16} /></button>
+          <button className="menu-row" onClick={() => setEdit(true)}><span className="tile t-gray"><Icon name="edit" size={18} /></span><span className="grow"><strong>Edit group info</strong><small className="muted ellipsis">{g.description ? "Name and about" : "Add an about so people know what this group is for"}</small></span><Icon name="chevron" size={16} /></button>
         </div>
       )}
       {g.community_id && (
         <div className="menu">
-          <small className="menu-label">Community room</small>
-          <button className="menu-row" onClick={() => nav(`/c/${g.community_id}`)}><span className="tile t-purple"><Icon name="compass" size={18} /></span><span className="grow"><strong>Part of a community</strong><small className="muted">Who can enter and who can post are set by community admins on the community page.</small></span><Icon name="chevron" size={16} /></button>
+          <small className="menu-label">Community</small>
+          <button className="menu-row" onClick={() => nav(`/c/${g.community_id}`)}><span className="tile t-purple"><Icon name="compass" size={18} /></span><span className="grow"><strong>Open community</strong><small className="muted">Community admins choose who can join and post in this room</small></span><Icon name="chevron" size={16} /></button>
         </div>
       )}
       {!g.community_id && <div className="menu">
-        <small className="menu-label">Joining the group</small>
-        <button className="menu-row" disabled={!admin} onClick={() => save({ _join_mode: g.join_mode === "approval" ? "auto" : "approval" }, g.join_mode === "approval" ? "New members will be auto-accepted" : "Admins will approve new members")}>
+        <small className="menu-label">Invites</small>
+        <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="link" size={18} /></span><span className="grow"><strong>Invite link</strong><small className="muted">{g.joining_paused ? "Turned off" : "Share the link or QR code"}</small></span><Icon name="chevron" size={16} /></button>
+        <button className="menu-row" disabled={!admin} onClick={() => save({ _join_mode: g.join_mode === "approval" ? "auto" : "approval" }, g.join_mode === "approval" ? "People with the link can now join straight away" : "New members now need an admin's approval")}>
           <span className="tile t-blue"><Icon name="shield" size={18} /></span>
-          <span className="grow"><strong>Approve new members</strong><small className="muted">{g.join_mode === "approval" ? "On: an admin approves everyone who uses the link" : "Off: anyone with the link is auto-accepted"}</small></span>
+          <span className="grow"><strong>Approve new members</strong><small className="muted">{g.join_mode === "approval" ? "Admins accept each request" : "People join straight away"}</small></span>
           {admin ? <Toggle on={g.join_mode === "approval"} /> : <span className="muted small">{g.join_mode === "approval" ? "On" : "Off"}</span>}
         </button>
-        <button className="menu-row" disabled={!admin} onClick={() => save({ _joining_paused: !g.joining_paused }, g.joining_paused ? "New joins are open again" : "New joins paused")}>
+        <button className="menu-row" disabled={!admin} onClick={() => save({ _joining_paused: !g.joining_paused }, g.joining_paused ? "Invite link turned back on" : "Invite link turned off")}>
           <span className="tile t-gray"><Icon name="lock" size={18} /></span>
-          <span className="grow"><strong>Pause new joins</strong><small className="muted">{g.joining_paused ? "On: the link doesn't work for now" : "Off: the invite link works"}</small></span>
-          {admin ? <Toggle on={g.joining_paused} /> : <span className="muted small">{g.joining_paused ? "On" : "Off"}</span>}
+          <span className="grow"><strong>Invite link on</strong><small className="muted">{g.joining_paused ? "Off: nobody new can join for now" : "Anyone with the link can join or ask to join"}</small></span>
+          {admin ? <Toggle on={!g.joining_paused} /> : <span className="muted small">{g.joining_paused ? "Off" : "On"}</span>}
         </button>
-        <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="link" size={18} /></span><span className="grow"><strong>Invite link and QR code</strong></span><Icon name="chevron" size={16} /></button>
       </div>}
       <div className="menu">
-        <small className="menu-label">Messaging</small>
-        <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Who can send messages</strong></span><span className="muted small">{g.posting === "everyone" ? "Everyone" : "Only admins"}</span>{admin && <Icon name="chevron" size={16} />}</button>
-        <button className="menu-row" disabled={!admin} onClick={() => setPick("slow")}><span className="tile t-purple"><Icon name="clock" size={18} /></span><span className="grow"><strong>Slow mode</strong><small className="muted">Limits how often each member can send</small></span><span className="muted small">{slowLabel(g.slow_mode_s)}</span>{admin && <Icon name="chevron" size={16} />}</button>
+        <small className="menu-label">Chat permissions</small>
+        <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Send messages</strong><small className="muted">{g.posting === "everyone" ? "All members" : "Only admins"}</small></span>{admin && <Icon name="chevron" size={16} />}</button>
+        <button className="menu-row" disabled={!admin} onClick={() => setPick("slow")}><span className="tile t-purple"><Icon name="clock" size={18} /></span><span className="grow"><strong>Slow mode</strong><small className="muted">{g.slow_mode_s ? `Members wait ${slowLabel(g.slow_mode_s)} between messages` : "Off"}</small></span>{admin && <Icon name="chevron" size={16} />}</button>
+        <div className="menu-row"><span className="tile t-blue"><Icon name="users" size={18} /></span><span className="grow"><strong>Admins</strong><small className="muted ellipsis">{admins.join(", ")}</small></span></div>
       </div>
       <div className="menu">
-        <small className="menu-label">Admins</small>
-        <div className="menu-row"><span className="tile t-blue"><Icon name="users" size={18} /></span><span className="grow"><strong>Group admins</strong><small className="muted ellipsis">{admins.join(", ")}</small></span></div>
+        <button className="menu-row" onClick={leave}><span className="tile t-red"><Icon name="logout" size={18} /></span><span className="grow"><strong className="danger-text">Leave group</strong></span></button>
+        <button className="menu-row" onClick={() => setReport({ type: "group", id: g.id })}><span className="tile t-red"><Icon name="flag" size={18} /></span><span className="grow"><strong className="danger-text">Report group</strong></span></button>
+        {ctx.myRole === "owner" && <button className="menu-row" onClick={() => { setConfirmName(""); setPick("delete"); }}><span className="tile t-red"><Icon name="trash" size={18} /></span><span className="grow"><strong className="danger-text">Delete group</strong><small className="muted">For everyone. Can't be undone.</small></span></button>}
       </div>
-      <div className="menu">
-        <button className="menu-row" onClick={() => setReport({ type: "group", id: g.id })}><span className="tile t-gray"><Icon name="flag" size={18} /></span><span className="grow"><strong>Report group</strong></span></button>
-        <button className="menu-row" onClick={leave}><span className="tile t-red"><Icon name="logout" size={18} /></span><span className="grow"><strong className="danger-text">Exit group</strong></span></button>
-      </div>
-      {ctx.myRole === "owner" && (
-        <div className="menu danger-zone">
-          <small className="menu-label">Delete group</small>
-          <div className="stack" style={{ padding: "4px 10px 10px" }}>
-            <small className="muted">Everyone loses access to this group, its messages and files, and the invite link stops working. This can't be undone from the app. Only the owner can do this. Type the group name to confirm.</small>
-            <input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={g.name} />
-            <button className="btn danger" disabled={confirmName.trim() !== g.name || deleting}
-              onClick={async () => { if (!confirm(`Delete "${g.name}" for everyone?`)) return; setDeleting(true); try { await rpc("delete_group", { _group: g.id, _confirm_name: confirmName }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); setDeleting(false); } }}>{deleting ? "Deleting..." : "Delete group"}</button>
-          </div>
+
+      <Sheet open={pick === "delete"} title="Delete group for everyone?" onClose={() => setPick(null)}>
+        <div className="stack">
+          <p className="muted">All messages, photos and files in <b>{g.name}</b> will be gone for every member, and the invite link will stop working. This can't be undone.</p>
+          <label className="field"><span>Type the group name to confirm</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={g.name} autoFocus /></label>
+          <button className="btn danger block" disabled={confirmName.trim() !== g.name || deleting}
+            onClick={async () => { setDeleting(true); try { await rpc("delete_group", { _group: g.id, _confirm_name: confirmName }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); setDeleting(false); } }}>{deleting ? "Deleting…" : "Delete group"}</button>
         </div>
-      )}
+      </Sheet>
 
       <Sheet open={edit} title="Edit group" onClose={() => setEdit(false)}>
         <form className="stack" onSubmit={async (e) => { e.preventDefault(); await save({ _name: name, _description: desc }); setEdit(false); }}>
           <label className="field"><span>Group name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required /></label>
-          <label className="field"><span>Description</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={500} placeholder="What's this group for? Rules, links, anything members should know." /></label>
+          <label className="field"><span>About</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={500} placeholder="What's this group for? Rules, links, anything members should know." /></label>
           {g.avatar_path && <button type="button" className="link" onClick={() => save({ _clear_avatar: true }, "Photo removed")}>Remove group photo</button>}
           <button className="btn primary block">Save</button>
         </form>
       </Sheet>
-      <Sheet open={pick === "posting"} title="Who can send messages" onClose={() => setPick(null)}>
+      <Sheet open={pick === "posting"} title="Who can send messages?" onClose={() => setPick(null)}>
         <div className="menu">
           {[["everyone", "Everyone", "All members can chat"], ["admins", "Only admins", "Good for announcement-only groups"]].map(([v, l, d]) => (
             <button key={v} className="menu-row" onClick={() => { save({ _posting: v }); setPick(null); }}><span className="grow"><strong>{l}</strong><small className="muted">{d}</small></span>{g.posting === v && <Icon name="check" size={18} />}</button>

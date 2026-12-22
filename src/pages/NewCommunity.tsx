@@ -78,7 +78,7 @@ export default function NewCommunity() {
       <PageHead title="New community" back="/chats" />
       <form className="page narrow stack new-group" onSubmit={create}>
         <div className="ng-hero">
-          <PhotoPick name={name || "Community"} blob={photo} onPick={setPhoto} />
+          <PhotoPick name={name} blob={photo} onPick={setPhoto} />
           <input className="ng-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Name, e.g. Lagos Creators" autoFocus aria-label="Community name" />
         </div>
         <p className="muted small center">A community is a bigger space with its own members, admins and several rooms. For a small chat with a few people, <Link to="/chats/new" className="link">create a group</Link> instead.</p>

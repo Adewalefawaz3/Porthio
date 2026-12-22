@@ -96,32 +96,40 @@ export default function Me() {
         {isSharedDevice() && <div className="notice">Shared device mode: you'll be signed out after 20 idle minutes or when you close the tab.</div>}
 
         <div className="menu">
-          <small className="menu-label">Your activity</small>
-          <Row to="/tickets" icon="ticket" tone="t-orange" title="My tickets" sub="QR codes for the gate" />
-          <Row to="/events?tab=saved" icon="heart" tone="t-pink" title="Saved events" sub="Events you liked" />
-          <Row to="/events?tab=mine" icon="calendar" tone="t-blue" title="Events I run" sub="Sales, attendees, scanning" />
-          <Row to="/events/new" icon="plus" tone="t-green" title="Create an event" sub="Free or paid tickets" />
-          <Row to="/promote" icon="sparkle" tone="t-purple" title="Promoter hub" sub={profile?.promo_code ? "Your code: " + profile.promo_code : "Share events, track your tickets"} />
+          <small className="menu-label">Tickets and events</small>
+          <Row to="/tickets" icon="ticket" tone="t-orange" title="My tickets" sub="Show the QR code at the gate" />
+          <Row to="/events?tab=saved" icon="heart" tone="t-pink" title="Saved events" />
+          <Row to="/events?tab=mine" icon="calendar" tone="t-blue" title="Events I'm hosting" sub="Sales, guests and check-in" />
+          <Row to="/promote" icon="sparkle" tone="t-purple" title="Promote and earn" sub={profile?.promo_code ? "Your code: " + profile.promo_code : "Share events with your code"} />
         </div>
 
         <div className="menu">
-          <small className="menu-label">Preferences</small>
-          <Row onClick={() => pickTheme(theme === "dark" ? "light" : "dark")} icon="moon" tone="t-purple" title="Dark mode" sub={theme === "dark" ? "On" : "Off"}
-            right={<span className={"switch" + (theme === "dark" ? " on" : "")} aria-hidden><i /></span>} />
-          <Row onClick={() => { setDataSaver(!saver); setSaver(!saver); }} icon="download" tone="t-green" title="Data saver" sub={saver ? "On: photos in chats load only when you tap them" : "Off: photos load automatically"}
-            right={<span className={"switch" + (saver ? " on" : "")} aria-hidden><i /></span>} />
-          {canInstall && <Row onClick={async () => { deferredPrompt?.prompt(); await deferredPrompt?.userChoice; deferredPrompt = null; setCanInstall(false); }} icon="download" tone="t-teal" title="Install Porthio" sub="Add it to your home screen" />}
-        </div>
-
-        <div className="menu">
-          <small className="menu-label">Account</small>
-          {hasPassword && !isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Change password" />}
-          <Row onClick={toggleNotify} icon="bell" tone="t-orange" title="Notifications"
-            sub={nst === "on" ? "On: new messages and calls alert you while Porthio is open" : nst === "blocked" ? "Blocked in browser settings. Allow notifications for this site, then come back." : nst === "install" ? "On iPhone: tap Share → Add to Home Screen, open Porthio from there, then turn this on" : nst === "unsupported" ? "This browser can't show notifications" : "Off: tap to turn on alerts for messages and calls"}
+          <small className="menu-label">Settings</small>
+          <Row onClick={toggleNotify} icon="bell" tone="t-red" title="Notifications"
+            sub={nst === "on" ? "Messages and calls" : nst === "blocked" ? "Blocked by your browser. Allow it in site settings." : nst === "install" ? "Add Porthio to your Home Screen first" : nst === "unsupported" ? "Not supported in this browser" : "Off"}
             right={<span className={"switch" + (nst === "on" ? " on" : "")} aria-hidden="true"><i /></span>} />
-          <Row to="/me/devices" icon="phone" tone="t-blue" title="Signed-in devices" sub="See where you're signed in and sign out any device" />
-          <Row onClick={async () => { if (confirm("Sign out of Porthio on this device?")) { await signOut(); nav("/auth", { replace: true }); } }} icon="logout" tone="t-red" title="Sign out" right={<span />} />
+          <Row onClick={() => pickTheme(theme === "dark" ? "light" : "dark")} icon="moon" tone="t-purple" title="Dark mode"
+            right={<span className={"switch" + (theme === "dark" ? " on" : "")} aria-hidden><i /></span>} />
+          <Row onClick={() => { setDataSaver(!saver); setSaver(!saver); }} icon="download" tone="t-green" title="Data saver" sub={saver ? "Photos load when you tap them" : "Photos load automatically"}
+            right={<span className={"switch" + (saver ? " on" : "")} aria-hidden><i /></span>} />
+          {canInstall && <Row onClick={async () => { deferredPrompt?.prompt(); await deferredPrompt?.userChoice; deferredPrompt = null; setCanInstall(false); }} icon="download" tone="t-teal" title="Install the app" sub="Add Porthio to your home screen" />}
         </div>
+
+        <div className="menu">
+          <small className="menu-label">Privacy and security</small>
+          <Row to="/me/devices" icon="phone" tone="t-blue" title="Devices" sub="Where you're signed in" />
+          {hasPassword && !isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title="Password" sub="Change your password" />}
+        </div>
+
+        <div className="menu">
+          <small className="menu-label">Help</small>
+          <Row to="/help" icon="info" tone="t-teal" title="Help and FAQ" />
+          <Row to="/privacy" icon="shield" tone="t-gray" title="Privacy and terms" />
+        </div>
+
+        <button className="btn ghost block danger-text signout-btn" onClick={async () => { if (confirm("Sign out of Porthio on this device?")) { await signOut(); nav("/auth", { replace: true }); } }}>
+          <Icon name="logout" size={18} /> Sign out
+        </button>
         <p className="muted small center"><Wordmark size={15} /> · Connect · Discover · Grow</p>
       </div>
 
@@ -129,8 +137,8 @@ export default function Me() {
         <form className="stack" onSubmit={async (e) => { await save(e); setSheet(null); }}>
           <label className="field"><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
           {profile?.avatar_path && <button type="button" className="link" onClick={async () => { await supabase.from("profiles").update({ avatar_path: null }).eq("id", session!.user.id); await refreshProfile(); toast("Photo removed"); }}>Remove profile photo</button>}
-          <label className="field"><span>School or community (optional)</span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. UNILORIN" /></label>
-          <button className="btn primary block" disabled={busy}>Save</button>
+          <label className="field"><span>School, work or community <em className="muted">(optional)</em></span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. University of Ilorin" /></label>
+          <button className="btn primary block" disabled={busy}>Save changes</button>
         </form>
       </Sheet>
       <Sheet open={sheet === "password"} title="Change password" onClose={() => setSheet(null)}>

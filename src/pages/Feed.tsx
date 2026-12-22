@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon, Spinner, toast } from "../components/ui";
 import EventCover from "../components/EventCover";
@@ -24,8 +24,6 @@ export default function Feed() {
   const nav = useNavigate();
   const { session } = useAuth();
   const [rows, setRows] = useState<Ev[] | null>(null);
-  const [tab, setTab] = useState<"near" | "all">("all");
-  const [city, setCity] = useState("");
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [burst, setBurst] = useState<{ id: string; x: number; y: number; k: number } | null>(null);
   const [idx, setIdx] = useState(0);
@@ -33,22 +31,13 @@ export default function Feed() {
   const lastTap = useRef(0);
 
   useEffect(() => { rpc<Ev[]>("discover_events", { _limit: 50 }).then(setRows).catch((e) => { toast(errText(e), "err"); setRows([]); }); }, []);
-  useEffect(() => { fetch("/api/where").then((r) => r.json()).then((j) => { if (j.city) { setCity(j.city); setTab("near"); } }).catch(() => {}); }, []);
   useEffect(() => {
     if (!session) return;
     supabase.from("event_saves").select("event_id").then(({ data }) => setSaved(new Set((data || []).map((r: { event_id: string }) => r.event_id))));
   }, [session]);
 
-  // "Near you": events whose venue or school mentions your city come first; the rest follow.
-  const list = useMemo(() => {
-    if (!rows) return null;
-    if (tab === "all" || !city) return rows;
-    const c = city.toLowerCase();
-    const near = rows.filter((e) => `${e.venue || ""} ${e.school || ""}`.toLowerCase().includes(c));
-    return near.length ? [...near, ...rows.filter((e) => !near.includes(e))] : rows;
-  }, [rows, tab, city]);
+  const list = rows;
 
-  useEffect(() => { box.current?.scrollTo({ top: 0 }); setIdx(0); }, [tab]);
   function onScroll() { const el = box.current; if (el) setIdx(Math.round(el.scrollTop / el.clientHeight)); }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -86,10 +75,7 @@ export default function Feed() {
       <div className="feed" ref={box} onScroll={onScroll}>
         <div className="feed-top">
           <button className="icon-btn glass" onClick={() => nav(-1)} aria-label="Back"><Icon name="back" /></button>
-          <div className="feed-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "near"} className={tab === "near" ? "on" : ""} onClick={() => setTab("near")}>{city ? `Near ${city}` : "Near you"}</button>
-            <button role="tab" aria-selected={tab === "all"} className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>For you</button>
-          </div>
+          <div className="feed-tabs"><span className="on">For you</span></div>
           <Link className="icon-btn glass" to="/events" aria-label="Search events"><Icon name="search" /></Link>
         </div>
         {!list && <div className="feed-item center"><Spinner /></div>}

@@ -21,7 +21,7 @@ export function PhotoPick({ name, blob, onPick }: { name: string; blob: Blob | n
   return (
     <div className="photo-pick">
       <button type="button" className="ng-avatar pp-btn" onClick={() => ref.current?.click()} aria-label={blob ? "Change photo" : "Add a photo"}>
-        {url ? <img className="avatar pp-img" src={url} alt="" width={84} height={84} /> : <Avatar name={name || "?"} seed={name || "x"} size={84} />}
+        {url ? <img className="avatar pp-img" src={url} alt="" width={84} height={84} /> : name.trim() ? <Avatar name={name} seed={name} size={84} /> : <span className="pp-empty-av"><Icon name="camera" size={30} /></span>}
         <span className="pp-cam"><Icon name="camera" size={16} /></span>
       </button>
       {blob ? <button type="button" className="link small" onClick={() => onPick(null)}>Remove photo</button>
