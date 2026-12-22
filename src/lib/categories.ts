@@ -2,15 +2,23 @@
 export type Cat = { id: string; label: string; icon: string; grad: string };
 
 export const EVENT_CATS: Cat[] = [
+  { id: "music", label: "Music & concerts", icon: "🎵", grad: "linear-gradient(135deg,#7C3AED,#EC4899)" },
+  { id: "party", label: "Parties & nightlife", icon: "🪩", grad: "linear-gradient(135deg,#9D174D,#F472B6)" },
+  { id: "food", label: "Food & drinks", icon: "🍔", grad: "linear-gradient(135deg,#C2410C,#FDBA74)" },
+  { id: "arts", label: "Arts & culture", icon: "🎨", grad: "linear-gradient(135deg,#0E7490,#A78BFA)" },
   { id: "campus", label: "Campus & education", icon: "🎓", grad: "linear-gradient(135deg,#FF5A1F,#FF9E1F)" },
-  { id: "music", label: "Music & entertainment", icon: "🎵", grad: "linear-gradient(135deg,#7C3AED,#EC4899)" },
   { id: "business", label: "Business & networking", icon: "💼", grad: "linear-gradient(135deg,#0F766E,#22C55E)" },
   { id: "tech", label: "Technology", icon: "💻", grad: "linear-gradient(135deg,#1D4ED8,#06B6D4)" },
-  { id: "sports", label: "Sports", icon: "⚽", grad: "linear-gradient(135deg,#15803D,#84CC16)" },
-  { id: "faith", label: "Religious & social", icon: "🤝", grad: "linear-gradient(135deg,#B45309,#F59E0B)" },
+  { id: "fashion", label: "Fashion & beauty", icon: "👗", grad: "linear-gradient(135deg,#DB2777,#F9A8D4)" },
+  { id: "sports", label: "Sports & fitness", icon: "⚽", grad: "linear-gradient(135deg,#15803D,#84CC16)" },
+  { id: "gaming", label: "Gaming", icon: "🎮", grad: "linear-gradient(135deg,#4C1D95,#8B5CF6)" },
+  { id: "health", label: "Health & wellness", icon: "🌿", grad: "linear-gradient(135deg,#166534,#4ADE80)" },
+  { id: "faith", label: "Faith & fellowship", icon: "🙏", grad: "linear-gradient(135deg,#B45309,#F59E0B)" },
   { id: "conference", label: "Conferences & workshops", icon: "🎤", grad: "linear-gradient(135deg,#BE123C,#FB7185)" },
+  { id: "community", label: "Community & charity", icon: "🤝", grad: "linear-gradient(135deg,#0F766E,#14B8A6)" },
   { id: "other", label: "Other", icon: "✨", grad: "linear-gradient(135deg,#374151,#6B7280)" },
 ];
+const EVENT_DEFAULT: Cat = { id: "", label: "Event", icon: "🎟️", grad: "linear-gradient(135deg,#FF5A1F,#FF9E1F)" };
 
 export type GCat = Cat & { section: string };
 // Communities and groups are for anyone: friends, work, faith, creators, local areas... campus is one option among many.
@@ -41,5 +49,5 @@ export const GROUP_CATS: GCat[] = [
 ];
 export const GROUP_CAT_SECTIONS = [...new Set(GROUP_CATS.map((c) => c.section))];
 
-export const eventCat = (id?: string | null) => EVENT_CATS.find((c) => c.id === id) || EVENT_CATS[0];
+export const eventCat = (id?: string | null) => EVENT_CATS.find((c) => c.id === id) || EVENT_DEFAULT;
 export const groupCat = (id?: string | null) => GROUP_CATS.find((c) => c.id === id) || null;

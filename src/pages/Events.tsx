@@ -72,7 +72,7 @@ export default function Events() {
           <div className="filters">
             <input className="search" placeholder="Search events or venues" value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="row gap">
-              <input className="grow" placeholder="School (optional)" value={school} onChange={(e) => setSchool(e.target.value)} />
+              <input className="grow" placeholder="City, school or area" value={school} onChange={(e) => setSchool(e.target.value)} />
               <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Price">
                 <option value="all">All</option><option value="free">Free</option><option value="paid">Paid</option>
               </select>

@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (sessKey) setTimeout(() => import("./device").then((m) => m.reportDevice(sessKey)), 1500); }, [sessKey]);
 
   const signOut = useCallback(async () => {
+    await supabase.removeAllChannels().catch(() => {}); // stop live chat/call listeners for the old account
     await supabase.auth.signOut({ scope: "local" });
     setSharedDevice(false);
     setSession(null); setProfile(null); setIsAdmin(false);

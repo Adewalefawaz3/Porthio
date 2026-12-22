@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { squareAvatar } from "../lib/image";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Avatar, Icon, Sheet, Wordmark, toast } from "../components/ui";
 import { dataSaver, setDataSaver } from "../lib/datasaver";
@@ -13,6 +13,7 @@ let deferredPrompt: any = null;
 if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
 
 export default function Me() {
+  const nav = useNavigate();
   const { session, profile, refreshProfile, signOut } = useAuth();
   const [name, setName] = useState(profile?.display_name || "");
   const [school, setSchool] = useState(profile?.school || "");
@@ -119,7 +120,7 @@ export default function Me() {
             sub={nst === "on" ? "On: new messages and calls alert you while Porthio is open" : nst === "blocked" ? "Blocked in browser settings. Allow notifications for this site, then come back." : nst === "install" ? "On iPhone: tap Share → Add to Home Screen, open Porthio from there, then turn this on" : nst === "unsupported" ? "This browser can't show notifications" : "Off: tap to turn on alerts for messages and calls"}
             right={<span className={"switch" + (nst === "on" ? " on" : "")} aria-hidden="true"><i /></span>} />
           <Row to="/me/devices" icon="phone" tone="t-blue" title="Signed-in devices" sub="See where you're signed in and sign out any device" />
-          <Row onClick={signOut} icon="logout" tone="t-red" title="Sign out" right={<span />} />
+          <Row onClick={async () => { if (confirm("Sign out of Porthio on this device?")) { await signOut(); nav("/auth", { replace: true }); } }} icon="logout" tone="t-red" title="Sign out" right={<span />} />
         </div>
         <p className="muted small center"><Wordmark size={15} /> · Connect · Discover · Grow</p>
       </div>
