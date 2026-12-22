@@ -1055,3 +1055,9 @@ button.choice-card.on svg { color: var(--primary); }
 .an-li { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
 .an-li > i { display: block; height: 5px; border-radius: 3px; background: var(--grad); }
 .an-recent { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; font-size: .9rem; }
+
+/* ===== v10: polish from the live check ===== */
+.composer textarea { overflow-y: auto; scrollbar-width: none; }
+.composer textarea::-webkit-scrollbar { display: none; }
+.tap-load { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--border); color: var(--text-2); font: inherit; cursor: pointer; }
+.tap-load small { font-size: .78rem; }

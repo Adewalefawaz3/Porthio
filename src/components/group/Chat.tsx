@@ -3,6 +3,7 @@ import { Avatar, Icon, ReportSheet, Sheet, toast } from "../ui";
 import { NewPoll, PollCard, usePolls } from "./PollKit";
 import { EmojiPanel } from "./EmojiPanel";
 import { QUICK_REACTIONS } from "../../lib/emoji";
+import { dataSaver } from "../../lib/datasaver";
 import { shrinkImage } from "../../lib/image";
 import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
 import { avatarColor, fileSize, mmss, safeName, timeOnly, dayLabel, uid } from "../../lib/util";
@@ -435,11 +436,13 @@ function linkify(t: string) {
 export function FileChip({ m }: { m: Pick<Msg, "file_path" | "file_name" | "file_mime" | "file_size"> }) {
   const [img, setImg] = useState<string | null>(null);
   const isImg = (m.file_mime || "").startsWith("image/");
-  useEffect(() => { if (isImg && m.file_path) signedUrl(m.file_path).then(setImg).catch(() => {}); }, [isImg, m.file_path]);
+  const [want, setWant] = useState(() => !dataSaver());
+  useEffect(() => { if (want && isImg && m.file_path) signedUrl(m.file_path).then(setImg).catch(() => {}); }, [want, isImg, m.file_path]);
   async function open(e: React.MouseEvent) {
     e.stopPropagation();
     try { window.open(await signedUrl(m.file_path!), "_blank", "noopener"); } catch (err) { toast(errText(err), "err"); }
   }
+  if (isImg && !want) return <button className="msg-img ph tap-load" onClick={(e) => { e.stopPropagation(); setWant(true); }}><Icon name="image" size={22} /><small>Photo · {fileSize(m.file_size)}</small><small className="muted">Tap to load</small></button>;
   if (isImg) return img ? <img className="msg-img" src={img} alt={m.file_name || "Image"} onClick={open} loading="lazy" /> : <div className="msg-img ph" />;
   return (
     <button className="file-chip" onClick={open}>
@@ -463,16 +466,33 @@ function Voice({ path, ms }: { path: string; ms: number }) {
   const [drag, setDrag] = useState(false);
   const total = Math.max(ms / 1000, 0.1);
 
+  const ready = useRef<Promise<void> | null>(null);
+  const fixing = useRef(false);
   async function ensure() {
-    if (audio.current) return audio.current;
+    if (audio.current) { await ready.current; return audio.current; }
     const a = new Audio(await signedUrl(path));
     a.preload = "auto";
     a.playbackRate = speedPref;
-    a.ontimeupdate = () => setPos(a.currentTime);
-    a.onended = () => { setOn(false); setPos(0); };
+    // Voice notes recorded in Chrome (webm) don't store their length, so the browser can't seek them.
+    // Asking for a far-away time makes it scan the file once; after that seeking works normally.
+    ready.current = new Promise<void>((res) => {
+      const done = () => { fixing.current = false; res(); };
+      a.addEventListener("loadedmetadata", () => {
+        if (isFinite(a.duration)) return done();
+        fixing.current = true;
+        const back = () => { a.removeEventListener("durationchange", back); a.currentTime = 0; setTimeout(done, 0); };
+        a.addEventListener("durationchange", back);
+        try { a.currentTime = 1e101; } catch { done(); }
+        setTimeout(() => { if (fixing.current) { a.removeEventListener("durationchange", back); try { a.currentTime = 0; } catch { /* */ } done(); } }, 2500);
+      }, { once: true });
+      a.addEventListener("error", () => done(), { once: true });
+    });
+    a.ontimeupdate = () => { if (!fixing.current) setPos(a.currentTime); };
+    a.onended = () => { if (!fixing.current) { setOn(false); setPos(0); } };
     a.onpause = () => setOn(false);
     a.onplay = () => { if (playing && playing !== a) playing.pause(); playing = a; setOn(true); a.playbackRate = speedPref; };
     audio.current = a;
+    await ready.current;
     return a;
   }
   async function toggle(e: React.MouseEvent) {
@@ -531,6 +551,10 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
   reply: { who: string; color: string; text: string } | null; onCancelReply: () => void;
 }) {
   const [emoji, setEmoji] = useState(false);
+  useEffect(() => { // grow the box with the message, up to ~5 lines
+    const ta = taRef.current; if (!ta) return;
+    ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+  }, [text]);
   function insert(e: string) {
     const ta = taRef.current;
     if (!ta) return setText(text + e);

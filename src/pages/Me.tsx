@@ -3,6 +3,7 @@ import { squareAvatar } from "../lib/image";
 import { Link } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Avatar, Icon, Sheet, Wordmark, toast } from "../components/ui";
+import { dataSaver, setDataSaver } from "../lib/datasaver";
 import { disableNotify, enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { useAuth } from "../lib/auth";
 import { errText, isSharedDevice, supabase } from "../lib/supabase";
@@ -62,6 +63,7 @@ export default function Me() {
   }
 
   const [nst, setNst] = useState<NotifyState>(notifyState());
+  const [saver, setSaver] = useState(dataSaver());
   async function toggleNotify() {
     if (nst === "on") { disableNotify(); setNst(notifyState()); return; }
     if (nst === "off") setNst(await enableNotify());
@@ -105,6 +107,8 @@ export default function Me() {
           <small className="menu-label">Preferences</small>
           <Row onClick={() => pickTheme(theme === "dark" ? "light" : "dark")} icon="moon" tone="t-purple" title="Dark mode" sub={theme === "dark" ? "On" : "Off"}
             right={<span className={"switch" + (theme === "dark" ? " on" : "")} aria-hidden><i /></span>} />
+          <Row onClick={() => { setDataSaver(!saver); setSaver(!saver); }} icon="download" tone="t-green" title="Data saver" sub={saver ? "On: photos in chats load only when you tap them" : "Off: photos load automatically"}
+            right={<span className={"switch" + (saver ? " on" : "")} aria-hidden><i /></span>} />
           {canInstall && <Row onClick={async () => { deferredPrompt?.prompt(); await deferredPrompt?.userChoice; deferredPrompt = null; setCanInstall(false); }} icon="download" tone="t-teal" title="Install Porthio" sub="Add it to your home screen" />}
         </div>
 

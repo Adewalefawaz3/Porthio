@@ -60,7 +60,6 @@ export default function Chats() {
           <h1>Chats</h1>
           <div className="row gap-xs">
             <Link to="/join" className="icon-btn" aria-label="Join with a link or code" title="Join with a link or code"><Icon name="link" /></Link>
-            <Link to="/chats/new" className="icon-btn accent-btn" aria-label="New group" title="New group"><Icon name="plus" /></Link>
           </div>
         </div>
         <label className="search-pill"><Icon name="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats" /></label>
@@ -72,8 +71,8 @@ export default function Chats() {
         </div>
       </header>
       <div className="page chats-page">
-        <div className="comm-strip-head"><span className="label">Communities</span><Link to="/explore" className="link small">Explore</Link></div>
         <NotifyPrompt />
+        <div className="comm-strip-head"><span className="label">Communities</span><Link to="/explore" className="link small">Explore</Link></div>
         <div className="comm-strip">
           <Link to="/communities/new" className="cs-item new"><span className="cs-av"><Icon name="plus" size={22} /></span><small>New</small></Link>
           {comms.map((c) => (
