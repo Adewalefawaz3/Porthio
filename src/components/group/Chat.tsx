@@ -197,6 +197,12 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     try { await rpc("react_message", { _id: m.id, _emoji: next }); }
     catch (e) { setReacts((cur) => ({ ...cur, [m.id]: { ...cur[m.id], [me]: mineNow || "" } })); toast(errText(e), "err"); }
   }
+  useEffect(() => { // Esc closes the message menu
+    if (!sel) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setSel(null); setFullPicker(false); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [sel]);
   function startReply(m: Msg) {
     if (!canPost || m.deleted_at) return;
     setSel(null); setReplyTo(m);

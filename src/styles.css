@@ -1111,3 +1111,5 @@ button.choice-card.on svg { color: var(--primary); }
 .signout-btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; border: 1px solid var(--border) !important; border-radius: 16px; min-height: 50px; font-weight: 600; }
 .danger-text { color: var(--danger) !important; }
 .chat-sub { display: block; max-width: 100%; }
+.feed-bg .cover-fallback .cf-icon { top: auto !important; right: auto !important; position: absolute; left: 50%; top: 38% !important; transform: translate(-50%, -50%); font-size: 7rem; opacity: .9; }
+.feed-blur .cf-icon { display: none; }
