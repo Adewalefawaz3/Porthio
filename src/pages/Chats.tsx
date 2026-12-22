@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { Link } from "react-router-dom";
 import { Shell } from "../components/Shell";
-import { Avatar, ErrorBox, Icon, Spinner } from "../components/ui";
+import { Avatar, ErrorBox, Icon } from "../components/ui";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, clock, dayLabel } from "../lib/util";
 
@@ -103,7 +103,7 @@ export default function Chats() {
         ))}
 
         {error && <ErrorBox error={error} onRetry={load} />}
-        {!groups && !error && <Spinner />}
+        {!groups && !error && <div className="skel-list" aria-label="Loading chats">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skel-row"><span className="skel skel-av" /><span className="grow"><span className="skel skel-l1" /><span className="skel skel-l2" /></span></div>)}</div>}
         {groups && groups.length === 0 && (
           <div className="chats-empty">
             <div className="bubbles-art" aria-hidden><span /><span /><span /></div>
