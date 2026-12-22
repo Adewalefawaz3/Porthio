@@ -80,7 +80,7 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
         {gross > 0 && (
           <div className="money">
             <div className="row between"><span>Ticket sales</span><strong>{naira(gross)}</strong></div>
-            <div className="row between"><span>Porthio fee (4%)</span><span>-{naira(fee)}</span></div>
+            <div className="row between"><span>Porthio fee</span><span>-{naira(fee)}</span></div>
             <div className="row between"><span>Your payout</span><strong>{naira(gross - fee)}</strong></div>
             <small className="muted">Paystack sends your share straight to your payout account, usually the next working day. Paystack's own charges are separate.</small>
           </div>
