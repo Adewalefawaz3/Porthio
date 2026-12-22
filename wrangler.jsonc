@@ -4,6 +4,11 @@
   "name": "porthio",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  // Public values only (same as the app's VITE_ settings). Secrets are set in Cloudflare, never here.
+  "vars": {
+    "SUPABASE_URL": "https://ujgwlqowjtqrqidsyuyq.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_S_e88Xy1jyeunDcp3Cm-1Q_ghQExaLB"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
