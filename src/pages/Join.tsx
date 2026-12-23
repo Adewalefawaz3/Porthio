@@ -42,7 +42,7 @@ export function JoinPreview() {
     try {
       const r = await rpc<{ status: string; group_id: string }>("join_group", { _code: code });
       if (r.status === "member") nav(`/g/${r.group_id}`, { replace: true });
-      else { toast("Request sent. You will see the group once an admin approves you.", "ok"); setG({ ...g, has_request: true }); }
+      else { toast("Request sent. The group will appear in your chats once an admin approves you.", "ok"); setG({ ...g, has_request: true }); }
     } catch (e) { toast(errText(e), "err"); }
     setBusy(false);
   }
@@ -68,7 +68,7 @@ export function JoinPreview() {
               <Link to={`/g/${g.group_id}`} className="btn primary block lg">Open group</Link>
             ) : g.has_request ? (
               <>
-                <p className="notice">Request sent. You'll get in as soon as an admin approves you.</p>
+                <p className="notice">Request sent. The group will appear in your chats once an admin approves you.</p>
                 <button className="btn block" onClick={async () => { await rpc("cancel_join_request", { _group: g.group_id }); setG({ ...g, has_request: false }); }}>Cancel request</button>
               </>
             ) : g.joining_paused ? (

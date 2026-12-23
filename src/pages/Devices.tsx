@@ -81,7 +81,7 @@ export default function Devices() {
             <div className="menu">{rows.filter((r) => !r.is_current).map((s) => <Row key={s.id} s={s} busy={busy} onRevoke={revoke} />)}</div>
           </>}
         </>}
-        <p className="muted small">Locations are approximate: they come from the internet connection, so they may show your network provider's city. IP addresses are partly hidden. An older sign-in shows only "Windows", "Android" and so on until that device opens Porthio again; you can rename a device from the device itself.</p>
+        <p className="muted small">Locations are approximate and may show your network's city instead of yours. To rename a device, open Porthio on it and tap Rename.</p>
         <Sheet open={renaming} title="Name this device" onClose={() => setRenaming(false)}>
           <form className="stack" onSubmit={(e) => { e.preventDefault(); pick(draft); }}>
             <label className="field"><span>Device name</span><input value={draft} maxLength={60} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. iPhone 12 Pro Max, HP EliteBook" autoFocus /></label>

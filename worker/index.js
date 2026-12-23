@@ -38,7 +38,7 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     // Link previews: when an event or invite link is shared on WhatsApp/X/Telegram, show its real title and poster.
-    const m = url.pathname.match(/^\/(e|j|cj)\/([A-Za-z0-9-]{4,40})\/?$/);
+    const m = url.pathname.match(/^\/(e|j|cj|u)\/([A-Za-z0-9_.-]{3,40})\/?$/);
     if (m && request.method === "GET") {
       const page = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       try {
@@ -81,6 +81,12 @@ async function previewFor(kind, id, url, env) {
       image: pub(env, "event-posters", e.poster_path) || fallbackImg,
       url: url.toString(),
     };
+  }
+  if (kind === "u") {
+    const p = await sb(env, "public_profile", { _username: id });
+    if (!p || !p.username) return null;
+    const bits = [p.bio, p.school, p.hosted_count ? `${p.hosted_count} event${p.hosted_count === 1 ? "" : "s"} hosted` : ""].filter(Boolean).join(" · ");
+    return { title: `${p.display_name} (@${p.username}) · Porthio`, description: clip(bits || `See ${p.display_name}'s profile and events on Porthio.`, 200), image: pub(env, "avatars", p.avatar_path) || fallbackImg, url: url.toString() };
   }
   if (kind === "j") {
     const rows = await sb(env, "invite_preview", { _code: id });

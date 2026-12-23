@@ -240,8 +240,8 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
           <Icon name="pin" size={16} /><span className="ellipsis"><strong>{pinned.kind === "announcement" ? "Announcement" : "Pinned"}:</strong> {pinned.body || pinned.file_name}</span>
         </button>
       )}
-      {!live && loaded && <div className="banner">Reconnecting... new messages will appear when you are back online.</div>}
-      {group.posting === "admins" && <div className="banner">Only admins can post right now.</div>}
+      {!live && loaded && <div className="banner">You're offline. New messages will appear when you're back online.</div>}
+      {group.posting === "admins" && <div className="banner">Only admins can post in this group right now.</div>}
       {group.slow_mode_s > 0 && !isAdmin && <div className="banner">Slow mode: one message every {group.slow_mode_s}s.</div>}
 
       <div className="msgs" ref={listRef} onScroll={onScroll}>

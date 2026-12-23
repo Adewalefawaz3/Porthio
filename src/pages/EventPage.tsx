@@ -177,7 +177,9 @@ export default function EventPage() {
 
         <section>
           <h2 className="sec">Organised by</h2>
-          <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organiser on Porthio</small></span></div>
+          {d.organizer_username
+            ? <Link to={`/u/${d.organizer_username}`} className="card row gap org-card"><Avatar name={d.organizer_name} seed={e.organizer_id} path={d.organizer_avatar} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">@{d.organizer_username} · View profile</small></span><Icon name="chevron" size={16} /></Link>
+            : <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organiser on Porthio</small></span></div>}
         </section>
       </article>
 
@@ -195,15 +197,16 @@ export default function EventPage() {
           <div className="stack">
             <div className="order-sum">
               <div className="row between"><span><strong>{confirmT.name}</strong><small className="muted block">{e.title}</small></span><b>{naira(confirmT.price_kobo)}</b></div>
-              <div className="row between muted small"><span>Booking fee</span><span>₦0 (paid by organiser)</span></div>
-              <div className="row between os-total"><strong>Total</strong><strong>{naira(confirmT.price_kobo)}</strong></div>
+              <div className="row between muted small"><span>Porthio fee</span><span>₦0 for you (the organiser pays it)</span></div>
+              <div className="row between os-total"><strong>Ticket total</strong><strong>{naira(confirmT.price_kobo)}</strong></div>
+              <small className="muted block">Paystack may add a small processing charge on its payment page.</small>
             </div>
             <ul className="os-rules">
               <li>One ticket, sent to your <strong>Tickets</strong> tab as a QR pass with a backup code.</li>
               <li>Your ticket is issued only after Paystack confirms the payment. If it takes a minute, it will still appear.</li>
               <li>Refunds and changes are handled by the organiser, <strong>{d.organizer_name}</strong>. If the event is cancelled, you'll see it on your ticket.</li>
             </ul>
-            <button className="btn primary lg block" disabled={!!busy} onClick={() => { const t = confirmT; setConfirmT(null); get(t, true); }}>{busy ? "Opening Paystack…" : `Pay ${naira(confirmT.price_kobo)} with Paystack`}</button>
+            <button className="btn primary lg block" disabled={!!busy} onClick={() => { const t = confirmT; setConfirmT(null); get(t, true); }}>{busy ? "Opening Paystack…" : "Continue to Paystack"}</button>
             <small className="muted center">You'll pay on Paystack's secure page. Porthio never sees your card details.</small>
           </div>
         )}

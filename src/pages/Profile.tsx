@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Shell, PageHead } from "../components/Shell";
+import EventCover from "../components/EventCover";
+import { Avatar, Empty, Icon, Spinner, toast } from "../components/ui";
+import { errText, rpc } from "../lib/supabase";
+import { linkList, type Links } from "../lib/links";
+import { shareOrCopy } from "../lib/util";
+
+type PublicProfile = {
+  id: string; display_name: string; username: string; avatar_path: string | null; bio: string | null; school: string | null;
+  links: Links; joined: string; is_me: boolean | null; shared_groups: number; hosted_count: number;
+  events: { id: string; title: string; starts_at: string; poster_path: string | null; venue: string | null; category: string | null }[];
+};
+
+const when = (iso: string) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const joinedLabel = (iso: string) => "Joined " + new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric" }).format(new Date(iso));
+
+/** Public profile: porthio.com/u/username */
+export default function Profile() {
+  const { username = "" } = useParams();
+  const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
+  useEffect(() => {
+    setP(undefined);
+    rpc<PublicProfile | null>("public_profile", { _username: username }).then((r) => setP(r || null)).catch((e) => { toast(errText(e), "err"); setP(null); });
+  }, [username]);
+
+  if (p === undefined) return <Shell><PageHead title="Profile" back="/chats" /><div className="page narrow"><Spinner /></div></Shell>;
+  if (p === null) return (
+    <Shell><PageHead title="Profile" back="/chats" />
+      <div className="page narrow"><Empty title="Profile not found" text={`There's no one called @${username} on Porthio. Check the spelling, or the account may have been deleted.`} action={<Link className="btn" to="/explore">Explore Porthio</Link>} /></div>
+    </Shell>
+  );
+
+  const links = linkList(p.links);
+  const share = async () => { if ((await shareOrCopy(`${p.display_name} on Porthio`, `${location.origin}/u/${p.username}`)) === "copied") toast("Profile link copied"); };
+  return (
+    <Shell>
+      <PageHead title={"@" + p.username} back="/chats" action={<button className="icon-btn" aria-label="Share profile" onClick={share}><Icon name="share" /></button>} />
+      <div className="page narrow stack">
+        <section className="pp-head">
+          <Avatar name={p.display_name} seed={p.id} path={p.avatar_path} size={96} />
+          <h1 className="pp-name">{p.display_name}</h1>
+          <span className="pc-handle">@{p.username}</span>
+          {p.bio && <p className="pp-bio">{p.bio}</p>}
+          <div className="pp-meta">
+            {p.school && <span><Icon name="book" size={14} /> {p.school}</span>}
+            <span><Icon name="calendar" size={14} /> {joinedLabel(p.joined)}</span>
+          </div>
+          {links.length > 0 && (
+            <div className="pp-links">
+              {links.map((l) => <a key={l.id} className="chip" href={l.href} target="_blank" rel="noopener noreferrer nofollow"><Icon name={l.id === "website" ? "globe" : "link"} size={14} /> {l.id === "website" ? l.value.replace(/\/.*$/, "") : l.label}</a>)}
+            </div>
+          )}
+          <div className="pp-stats">
+            <div><b>{p.hosted_count}</b><small>{p.hosted_count === 1 ? "event hosted" : "events hosted"}</small></div>
+            {!p.is_me && <div><b>{p.shared_groups}</b><small>{p.shared_groups === 1 ? "group in common" : "groups in common"}</small></div>}
+          </div>
+          <div className="row gap center-row">
+            {p.is_me ? <Link className="btn primary" to="/me?edit=1"><Icon name="edit" size={16} /> Edit profile</Link> : null}
+            <button className="btn" onClick={share}><Icon name="share" size={16} /> Share profile</button>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="sec">Upcoming events</h2>
+          {p.events.length === 0
+            ? <p className="muted small">{p.is_me ? "Events you host will show here." : `${p.display_name.split(" ")[0]} isn't hosting anything right now.`}</p>
+            : <div className="pp-events">
+                {p.events.map((e) => (
+                  <Link key={e.id} to={`/e/${e.id}`} className="pp-event">
+                    <EventCover title={e.title} poster={e.poster_path} category={e.category} />
+                    <span><strong>{e.title}</strong><small className="muted">{when(e.starts_at)}{e.venue ? " · " + e.venue : ""}</small></span>
+                  </Link>
+                ))}
+              </div>}
+        </section>
+      </div>
+    </Shell>
+  );
+}

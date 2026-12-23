@@ -86,6 +86,48 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
           </div>
         )}
       </div>
+      {sales && sales.some((s) => s.price_kobo > 0) && <TestCheckout eventId={e.id} types={sales.filter((s) => s.price_kobo > 0)} />}
+    </div>
+  );
+}
+
+/** Lets the organiser run the real Paystack checkout in test mode: no money moves, no ticket is issued. */
+function TestCheckout({ eventId, types }: { eventId: string; types: any[] }) {
+  const [type, setType] = useState(types[0]?.type_id || "");
+  const [busy, setBusy] = useState(false);
+  const [recent, setRecent] = useState<any[]>([]);
+  useEffect(() => { rpc<any[]>("event_test_payments", { _event: eventId }).then(setRecent).catch(() => setRecent([])); }, [eventId]);
+  async function run() {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("create-checkout", { body: { ticket_type_id: type, test: true, return_url: window.location.origin + "/pay/return" } });
+    if (error || !data?.authorization_url) {
+      let msg = data?.error;
+      try { msg = msg || (await (error as any)?.context?.json())?.error; } catch { /* default below */ }
+      setBusy(false); return toast(msg || "Couldn't start the test payment", "err");
+    }
+    window.location.href = data.authorization_url;
+  }
+  const label: Record<string, string> = { test_paid: "Worked", test_pending: "Not finished", test_failed: "Failed" };
+  return (
+    <div className="card stack">
+      <div className="row between"><h3>Test your checkout</h3><span className="pill">Test mode</span></div>
+      <p className="muted small">Go through the real Paystack payment page with a test card to check everything works. No money moves, no ticket is issued and nothing shows in your sales.</p>
+      <div className="row gap wrap">
+        <select value={type} onChange={(ev) => setType(ev.target.value)} aria-label="Ticket to test">
+          {types.map((t) => <option key={t.type_id} value={t.type_id}>{t.name} · {naira(t.price_kobo)}</option>)}
+        </select>
+        <button className="btn primary sm" disabled={busy || !type} onClick={run}>{busy ? "Opening Paystack…" : "Start test payment"}</button>
+      </div>
+      <details className="test-card">
+        <summary>Paystack test card details</summary>
+        <p className="small">Card <code>4084 0840 8408 4081</code> · any future expiry · CVV <code>408</code> · PIN <code>0000</code> · OTP <code>123456</code>. These are Paystack's public test details and only work in test mode.</p>
+      </details>
+      {recent.length > 0 && (
+        <div className="stack tight">
+          <small className="menu-label">Recent tests</small>
+          {recent.map((r) => <div key={r.reference} className="row between small"><span>{r.ticket_name} · {naira(r.amount_kobo)}<small className="muted block">{dateTime(r.created_at)}</small></span><span className={"pill" + (r.status === "test_paid" ? " accent" : "")}>{label[r.status] || r.status}</span></div>)}
+        </div>
+      )}
     </div>
   );
 }

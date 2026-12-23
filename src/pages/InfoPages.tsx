@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
 import { Brand } from "../components/ui";
 
-// Set this to your support email once you have one (e.g. hello@porthio.com).
-export const CONTACT_EMAIL = "";
-const UPDATED = "21 December 2026";
+export const CONTACT_EMAIL = "support@porthio.com";
+const UPDATED = "23 December 2026";
 
 const contact = CONTACT_EMAIL
   ? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
@@ -31,8 +30,8 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
     body: <>
       <h2>Getting started</h2>
       <ul>
-        <li><strong>Join a group:</strong> open the invite link someone shared, or tap <em>Chats → link icon</em> and type the code.</li>
-        <li><strong>Start a group:</strong> tap the orange <em>+</em> button, then <em>New group</em>. Choose whether an admin approves new members or everyone is auto-accepted.</li>
+        <li><strong>Join a group:</strong> open the invite link someone shared, or go to <em>Chats</em>, tap the link icon and type the code.</li>
+        <li><strong>Start a group:</strong> tap the orange <em>+</em> button, then <em>New group</em>. Choose who can join: <em>Anyone with the link</em>, or <em>Only people you approve</em>.</li>
         <li><strong>Find communities:</strong> open <em>Explore</em>. A community is a bigger space with several rooms (like General, Announcements and Academics). Only public communities appear there; groups stay private chats you join by link.</li>
         <li><strong>Get a ticket:</strong> open an event and tap <em>Get ticket</em>. Your QR pass is in <em>Tickets</em>.</li>
       </ul>
@@ -40,9 +39,12 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <p><strong>I forgot my password.</strong> On the sign-in screen tap <em>Forgot password?</em> and we'll email you a reset link.</p>
       <p><strong>I'm on a friend's or café computer.</strong> Tick "I'm on a shared or public computer" when you sign in. You'll be signed out when you close the tab or after 20 idle minutes.</p>
       <p><strong>I paid but don't see my ticket.</strong> Wait a minute and open <em>Tickets</em> again. Payments are confirmed with Paystack before a ticket is issued, and you're never charged twice for the same checkout.</p>
+      <p><strong>How do people find me?</strong> Everyone has a profile at porthio.com/u/<em>username</em>. Set your photo, bio and links in <em>Profile → Edit profile</em>, and tap <em>Share</em> to send your link.</p>
+      <p><strong>I signed up with Google. Can I use a password too?</strong> Yes. Go to <em>Profile → Set a password</em>, then sign in with either.</p>
+      <p><strong>How do I delete my account?</strong> <em>Profile → Delete account</em>. Your profile is removed and you leave all groups. If you host an upcoming event with sold tickets, cancel it first.</p>
       <p><strong>Someone is harassing or scamming people.</strong> Tap and hold the message (or open the group or event) and choose <em>Report</em>. Group admins can also remove and block members.</p>
       <h2>Contact</h2>
-      <p>Reach us through {contact}.</p>
+      <p>Email {contact}. We usually reply within a day. You can also use the <strong>Report</strong> button on any message, group or event.</p>
     </>,
   },
   guidelines: {
@@ -67,7 +69,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <p className="muted small">Last updated {UPDATED}. This is a plain-language draft and should be reviewed by a lawyer before a public launch.</p>
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Account details:</strong> your name, email address, optional school or organisation, and optional profile photo.</li>
+        <li><strong>Account details:</strong> your name, username, email address, and anything you add to your profile: photo, bio, school or organisation, and social links.</li>
         <li><strong>What you share:</strong> messages, voice notes, files, polls and photos you post in groups, and events you create.</li>
         <li><strong>Tickets and payments:</strong> tickets you get and orders you place. Card payments are handled by Paystack; we don't see or store your card details.</li>
         <li><strong>Basic technical data:</strong> sign-in sessions and error logs needed to keep the service working and secure.</li>
@@ -76,6 +78,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <p>To run Porthio: show your messages to the right people, issue tickets, prevent abuse, and fix problems. We don't sell your personal data.</p>
       <h2>Who can see what</h2>
       <ul>
+        <li>Your public profile (name, username, photo, bio, school, links and the public events you host) can be seen by anyone with the link. Your email is never shown.</li>
         <li>Group messages and files are visible only to members of that group.</li>
         <li>Public communities show their name, description, photo and member count in Explore, never their members or messages.</li>
         <li>Event organisers and their helpers see attendee names and ticket status for their events.</li>
@@ -83,7 +86,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <h2>Where it's stored</h2>
       <p>Data is stored with our hosting providers (Supabase for the database and files, Cloudflare for the website). Messages are encrypted in transit (HTTPS) and protected by access rules; they are not end-to-end encrypted.</p>
       <h2>Your choices</h2>
-      <p>You can edit your profile, remove your photo, leave groups and delete messages you sent. To delete your account or get a copy of your data, contact us through {contact}. We follow the Nigeria Data Protection Act 2023.</p>
+      <p>You can edit your profile, remove your photo, leave groups and delete messages you sent. You can delete your account any time in <em>Profile → Delete account</em>. For a copy of your data, contact us at {contact}. We follow the Nigeria Data Protection Act 2023.</p>
     </>,
   },
   terms: {
@@ -99,9 +102,9 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
       <h2>Events and tickets</h2>
       <p>Organisers are responsible for their events, including what they promise, ticket prices, refunds and safety. Porthio charges a 4% fee on paid tickets. Payments are processed by Paystack, which pays organisers directly to the bank account they add. If an event is cancelled, refunds are handled by the organiser.</p>
       <h2>Ending your account</h2>
-      <p>You can stop using Porthio at any time. We may suspend accounts that break these terms.</p>
+      <p>You can delete your account any time in <em>Profile → Delete account</em>. We may suspend accounts that break these terms.</p>
       <h2>The service</h2>
-      <p>We work hard to keep Porthio available and secure, but it's provided "as is" and features may change. Contact us through {contact}.</p>
+      <p>We work hard to keep Porthio available and secure, but it's provided "as is" and features may change. Contact us at {contact}.</p>
     </>,
   },
 };

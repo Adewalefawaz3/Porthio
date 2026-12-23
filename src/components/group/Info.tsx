@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import { Avatar, Empty, Icon, ReportSheet, Sheet, Spinner, toast } from "../ui";
 import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
@@ -182,11 +182,11 @@ function Members({ ctx, onInvite, onChanged, requests }: { ctx: Ctx; onInvite: (
         )}
         {showReq && ctx.isAdmin && <Requests ctx={ctx} onChanged={onChanged} />}
         {list.map((m) => (
-          <button key={m.user_id} className="menu-row" onClick={() => canManage(m) && setSel(m)}>
+          <button key={m.user_id} className="menu-row" onClick={() => setSel(m)}>
             <Avatar name={m.display_name} seed={m.user_id} path={m.avatar_path} size={42} />
             <span className="grow"><strong>{m.user_id === ctx.me ? "You" : m.display_name}</strong><small className="muted">{m.school || `Joined ${ago(m.joined_at)} ago`}</small></span>
             {m.role !== "member" && <span className="role-label">{m.role === "owner" ? "Owner" : "Admin"}</span>}
-            {canManage(m) && <Icon name="chevron" size={16} />}
+            <Icon name="chevron" size={16} />
           </button>
         ))}
       </div>
@@ -204,20 +204,29 @@ function Members({ ctx, onInvite, onChanged, requests }: { ctx: Ctx; onInvite: (
       <Sheet open={!!sel} title={sel?.display_name || ""} onClose={() => setSel(null)}>
         {sel && (
           <div className="stack">
-            <div className="center"><Avatar name={sel.display_name} seed={sel.user_id} path={sel.avatar_path} size={72} /><p className="muted">{sel.role === "admin" ? "Group admin" : "Member"}</p></div>
-            <div className="menu">
+            <div className="center"><Avatar name={sel.display_name} seed={sel.user_id} path={sel.avatar_path} size={72} /><p className="muted">{sel.role === "owner" ? "Group owner" : sel.role === "admin" ? "Group admin" : "Member"}{sel.school ? " · " + sel.school : ""}</p></div>
+            <MemberProfileLink userId={sel.user_id} />
+            {canManage(sel) && <div className="menu">
               {isOwner && (sel.role === "member"
                 ? <button className="menu-row" onClick={() => act(sel, "admin")}><span className="tile t-blue"><Icon name="shield" size={18} /></span><span className="grow"><strong>Make group admin</strong></span></button>
                 : <button className="menu-row" onClick={() => act(sel, "member")}><span className="tile t-gray"><Icon name="shield" size={18} /></span><span className="grow"><strong>Dismiss as admin</strong></span></button>)}
               {isOwner && <button className="menu-row" onClick={() => act(sel, "owner")}><span className="tile t-purple"><Icon name="sparkle" size={18} /></span><span className="grow"><strong>Make group owner</strong></span></button>}
               <button className="menu-row" onClick={() => act(sel, "remove")}><span className="tile t-red"><Icon name="logout" size={18} /></span><span className="grow"><strong>Remove from group</strong></span></button>
               <button className="menu-row" onClick={() => act(sel, "ban")}><span className="tile t-red"><Icon name="x" size={18} /></span><span className="grow"><strong className="danger-text">Remove and block</strong><small className="muted">They can't rejoin with the link</small></span></button>
-            </div>
+            </div>}
           </div>
         )}
       </Sheet>
     </div>
   );
+}
+
+/** "View profile" button for a group member (looks up their @username). */
+function MemberProfileLink({ userId }: { userId: string }) {
+  const [u, setU] = useState<string | null | undefined>(undefined);
+  useEffect(() => { supabase.from("profiles").select("username").eq("id", userId).maybeSingle().then(({ data }) => setU(data?.username || null)); }, [userId]);
+  if (!u) return null;
+  return <Link className="btn block" to={`/u/${u}`}><Icon name="user" size={16} /> View profile · @{u}</Link>;
 }
 
 function Requests({ ctx, onChanged }: { ctx: Ctx; onChanged: () => void }) {

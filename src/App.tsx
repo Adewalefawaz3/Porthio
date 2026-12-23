@@ -26,6 +26,7 @@ const Tickets = lazy(() => import("./pages/Tickets"));
 const TicketView = lazy(() => import("./pages/Tickets").then((m) => ({ default: m.TicketView })));
 const PayReturn = lazy(() => import("./pages/PayReturn"));
 const Me = lazy(() => import("./pages/Me"));
+const Profile = lazy(() => import("./pages/Profile"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Promote = lazy(() => import("./pages/Promote"));
 const Devices = lazy(() => import("./pages/Devices"));
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="/tickets/:id" element={<P><TicketView /></P>} />
             <Route path="/pay/return" element={<P><PayReturn /></P>} />
             <Route path="/me" element={<P><Me /></P>} />
+            <Route path="/u/:username" element={<Profile />} />
             <Route path="/ops-w4zh29wbr3wm" element={<Admin />} />
             <Route path="/promote" element={<P><Promote /></P>} />
             <Route path="/me/devices" element={<P><Devices /></P>} />

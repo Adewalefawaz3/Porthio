@@ -56,7 +56,7 @@ export default function Auth() {
       setSharedDevice(mode === "signin" ? shared : false);
       if (mode === "signup") {
         const un = uname.trim().toLowerCase().replace(/^@/, "");
-        if (!/^[a-z0-9_.]{3,20}$/.test(un)) throw new Error("Pick a username: 3 to 20 letters, numbers, dots or underscores");
+        if (!/^[a-z0-9_.]{3,20}$/.test(un)) throw new Error("Pick a username: 3–20 characters using letters, numbers, dots or underscores");
         if (unameOk === false) throw new Error("That username is taken. Try another one.");
         const { data, error } = await supabase.auth.signUp({
           email: em, password,
@@ -116,7 +116,7 @@ export default function Auth() {
                   <input value={uname} onChange={(e) => setUname(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20))} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="yourname" required />
                   {unameOk === true && <span className="un-ok"><Icon name="check" size={16} /></span>}
                 </span>
-                <small className={unameOk === false ? "danger-text" : "muted"}>{unameOk === false ? "Taken. Try another one." : unameOk ? "Available" : "This is how people find and mention you. Letters, numbers, . and _"}</small>
+                <small className={unameOk === false ? "danger-text" : unameOk ? "ok-text" : "muted"}>{unameOk === false ? `@${uname} is taken. Try another one.` : unameOk ? `@${uname} is available` : "Friends use this to find and @mention you. 3–20 characters: letters, numbers, dots (.) or underscores (_)."}</small>
               </label>
               <label className="field"><span>Name <em className="muted">(optional)</em></span>
                 <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="Shown in chats, e.g. Adewale" />
@@ -136,25 +136,25 @@ export default function Auth() {
             </label>
           )}
           {mode === "signup" && (
-            <label className="field"><span>School or organisation (optional)</span>
+            <label className="field"><span>School, work or community <em className="muted">(optional)</em></span>
               <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. University of Ilorin" maxLength={80} />
             </label>
           )}
           {mode === "signin" && (
             <label className="check">
               <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
-              <span><strong>I'm on a shared or public computer</strong><br /><small className="muted">Email sign-in only. You'll be signed out when you close the tab or after 20 idle minutes, and password changes are turned off.</small></span>
+              <span><strong>I'm on a shared or public computer</strong><br /><small className="muted">We'll sign you out when you close the tab or after 20 idle minutes. Google sign-in and password changes are off on shared computers.</small></span>
             </label>
           )}
           <button className="btn primary block lg" disabled={busy}>
-            {busy ? "Please wait..." : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}
+            {busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}
           </button>
         </form>
 
         <div className="auth-links">
           {mode === "signin" && <button className="link" onClick={() => setMode("forgot")}>Forgot password?</button>}
           {mode === "forgot" && <button className="link" onClick={() => setMode("signin")}>Back to sign in</button>}
-          <small className="muted center">By continuing you agree to keep Porthio friendly and safe. Report anything that isn't.</small>
+          <small className="muted center">By continuing you agree to Porthio's <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy policy</Link>, and to keep Porthio friendly and safe.</small>
         </div>
       </div>
     </div>
