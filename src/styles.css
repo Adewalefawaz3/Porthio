@@ -1257,7 +1257,7 @@ button.choice-card.on svg { color: var(--primary); }
 /* ===== v16: forms like the reference (small caps labels, Optional pill, icons in fields), codes, QR sign-in ===== */
 .field > span:first-child { display: flex; align-items: center; gap: 8px; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .field > span:first-child em, .field legend em { font-style: normal; }
-.field em.opt, legend em.opt { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 600; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+.field em.opt-pill, legend em.opt-pill { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 600; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
 .field > span:first-child em.muted { text-transform: none; letter-spacing: 0; }
 .ep-links legend { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); display: flex; align-items: center; width: 100%; }
 .ifield { position: relative; display: flex; align-items: center; }
@@ -1289,4 +1289,4 @@ button.choice-card.on svg { color: var(--primary); }
 .link-num:active, .link-num:hover { border-color: var(--primary); color: var(--primary); }
 .done-tick { width: 64px; height: 64px; border-radius: 50%; background: var(--grad); color: #fff; display: inline-flex; align-items: center; justify-content: center; margin: 0 auto; }
 .field > span:first-child { flex-wrap: nowrap; }
-.field > span:first-child > em.opt { display: inline-block; flex: 0 0 auto; width: auto; white-space: nowrap; line-height: 1.5; }
+.field > span:first-child > em.opt-pill { display: inline-block; flex: 0 0 auto; width: auto; white-space: nowrap; line-height: 1.5; }

@@ -187,7 +187,7 @@ export default function Auth() {
                   </span>
                   {unameOk !== null && <small className={unameOk ? "ok-text" : "danger-text"}>{unameOk ? `@${uname} is available` : `@${uname} is taken. Try another one.`}</small>}
                 </label>
-                <label className="field"><span>Display name <em className="opt">Optional</em></span>
+                <label className="field"><span>Display name <em className="opt-pill">Optional</em></span>
                   <span className="ifield"><Icon name="user" size={17} /><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="e.g. Adewale Fawaz" /></span>
                 </label>
               </>
@@ -198,7 +198,7 @@ export default function Auth() {
             {mode === "signin" && <label className="field"><span>Password</span>{pwInput("current-password", "Your password")}</label>}
             {mode === "signup" && <label className="field"><span>Password</span>{pwInput("new-password", "At least 8 characters")}</label>}
             {mode === "signup" && (
-              <label className="field"><span>School, work or community <em className="opt">Optional</em></span>
+              <label className="field"><span>School, work or community <em className="opt-pill">Optional</em></span>
                 <span className="ifield"><Icon name="book" size={17} /><input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. University of Ilorin" maxLength={80} /></span>
               </label>
             )}

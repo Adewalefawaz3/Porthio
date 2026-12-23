@@ -35,7 +35,7 @@ export default function NewGroup() {
           {name.length > 60 && <small className="muted">{80 - name.length} characters left</small>}
         </div>
 
-        <label className="field"><span>About <em className="opt">Optional</em></span>
+        <label className="field"><span>About <em className="opt-pill">Optional</em></span>
           <textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={500} placeholder="What's this group for?" />
         </label>
 

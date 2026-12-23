@@ -116,7 +116,7 @@ export function ReportSheet({ target, onClose }: { target: { type: "message" | "
           <label key={v} className="radio"><input type="radio" name="reason" checked={reason === v} onChange={() => setReason(v)} /> {l}</label>
         ))}
       </div>
-      <label className="field"><span>Details <em className="opt">Optional</em></span>
+      <label className="field"><span>Details <em className="opt-pill">Optional</em></span>
         <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <button className="btn primary block" disabled={busy} onClick={send}>{busy ? "Sending..." : "Send report"}</button>
