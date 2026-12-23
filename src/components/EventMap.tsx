@@ -87,7 +87,7 @@ export function MapPicker({ query, value, onChange }: { query: string; value: La
   function choose(r: any) {
     const p = { lat: Number(r.lat), lng: Number(r.lon) };
     picked.current = query.trim();
-    setResults([]); place(p, 17);
+    setResults([]); place(p, 16);
     onChange(p, { name: r.name || String(r.display_name).split(",")[0], area: areaOf(r.address) });
   }
   function locate() {
