@@ -1333,3 +1333,6 @@ button.choice-card.on svg { color: var(--primary); }
 .card > .btn.block + small, .card > small.center { margin-top: 2px; }
 .cal-tools { margin-top: 10px; }
 .btn:disabled, .btn.primary:disabled { opacity: .45; filter: saturate(.55); cursor: not-allowed; box-shadow: none; }
+.ops .search-pill { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.ops .search-pill input { flex: 1; min-width: 0; }
+.ops .row.wrap > select { flex: 0 1 200px; }
