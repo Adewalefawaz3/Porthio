@@ -7,6 +7,7 @@ import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { naira, shareOrCopy } from "../lib/util";
 import { getRef, withRef } from "../lib/ref";
+import { MapView } from "../components/EventMap";
 
 const TZ = "Africa/Lagos";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: TZ, ...o }).format(new Date(iso));
@@ -151,6 +152,7 @@ export default function EventPage() {
         </button>
 
         <section><h2 className="sec">Gate access</h2><BoardingPass start={e.starts_at} end={e.ends_at} venue={e.venue} school={e.school} /></section>
+        {e.lat != null && e.lng != null && <section><h2 className="sec">Location</h2><MapView at={{ lat: e.lat, lng: e.lng }} label={e.venue || e.title} /></section>}
 
         <section ref={ticketsRef}>
           <h2 className="sec">Tickets</h2>

@@ -1290,3 +1290,30 @@ button.choice-card.on svg { color: var(--primary); }
 .done-tick { width: 64px; height: 64px; border-radius: 50%; background: var(--grad); color: #fff; display: inline-flex; align-items: center; justify-content: center; margin: 0 auto; }
 .field > span:first-child { flex-wrap: nowrap; }
 .field > span:first-child > em.opt-pill { display: inline-block; flex: 0 0 auto; width: auto; white-space: nowrap; line-height: 1.5; }
+
+/* ===== v17: payouts, map ===== */
+.payout-intro { display: flex; gap: 12px; align-items: flex-start; }
+.payout-intro p { margin: 0; color: var(--text-2); font-size: .9rem; line-height: 1.45; }
+.acct-input { font-size: 1.15rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.mini-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--primary); animation: spin .8s linear infinite; display: inline-block; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.found-list { display: flex; flex-direction: column; gap: 8px; }
+.found-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.found-item small { color: var(--text-2); }
+.found-item.on { border-color: var(--primary); background: var(--primary-soft); }
+.acct-ok { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--success) 12%, transparent); border: 1px solid color-mix(in srgb, var(--success) 35%, transparent); }
+.payout-page .chips { margin-bottom: 4px; }
+.map-box { position: relative; height: 240px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.map-box.small { height: 190px; }
+.map-box .leaflet-container { height: 100%; width: 100%; background: var(--surface); font: inherit; }
+.map-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.place-results { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
+.place-results button { text-align: left; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: .88rem; cursor: pointer; }
+.place-results button:last-child { border-bottom: 0; }
+.place-results button:hover { background: var(--surface); }
+.place-results small { display: block; color: var(--text-2); font-size: .76rem; }
+.map-pin { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; background: var(--grad, #FF5A1F); transform: rotate(-45deg); border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.map-hint { position: absolute; left: 10px; bottom: 10px; z-index: 500; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; padding: 4px 10px; border-radius: 999px; pointer-events: none; }
+.ev-map { display: flex; flex-direction: column; gap: 10px; }
+.wizard-bar .btn.ghost-btn { flex: 1; }
+.review-gate { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }

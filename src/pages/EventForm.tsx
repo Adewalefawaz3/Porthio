@@ -4,10 +4,12 @@ import { Shell, PageHead } from "../components/Shell";
 import { Icon, Spinner, toast } from "../components/ui";
 import { PAYMENTS_ENABLED, errText, posterUrl, supabase } from "../lib/supabase";
 import { fromLocalInput, naira, toLocalInput } from "../lib/util";
-import { BoardingPass, DateRail, mapsUrl } from "./EventPage";
+import { BoardingPass, DateRail } from "./EventPage";
 import EventCover from "../components/EventCover";
 import { EVENT_CATS } from "../lib/categories";
 import { shrinkImage } from "../lib/image";
+import { MapPicker } from "../components/EventMap";
+import { useAuth } from "../lib/auth";
 
 type TT = { id?: string; name: string; price: string; quantity: string };
 
@@ -16,7 +18,10 @@ export default function EventForm() {
   const nav = useNavigate();
   const editing = !!id;
   const [loading, setLoading] = useState(editing);
-  const [f, setF] = useState({ title: "", description: "", venue: "", school: "", starts: "", ends: "", visibility: "public", poster_path: "" as string | null, category: "" });
+  const [f, setF] = useState({ title: "", description: "", venue: "", school: "", starts: "", ends: "", visibility: "public", poster_path: "" as string | null, category: "", lat: null as number | null, lng: null as number | null });
+  const { session } = useAuth();
+  const [hasPayout, setHasPayout] = useState<boolean | null>(null);
+  useEffect(() => { if (session) supabase.from("organizer_payouts").select("user_id").eq("user_id", session.user.id).maybeSingle().then(({ data }) => setHasPayout(!!data)); }, [session]);
   const [types, setTypes] = useState<TT[]>([{ name: "Free entry", price: "0", quantity: "100" }]);
   const [poster, setPoster] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,20 +32,20 @@ export default function EventForm() {
     (async () => {
       const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle();
       if (!e) { toast("Event not found", "err"); return nav("/events"); }
-      setF({ title: e.title, description: e.description || "", venue: e.venue || "", school: e.school || "", starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at), visibility: e.visibility, poster_path: e.poster_path, category: e.category || "" });
+      setF({ title: e.title, description: e.description || "", venue: e.venue || "", school: e.school || "", starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at), visibility: e.visibility, poster_path: e.poster_path, category: e.category || "", lat: e.lat ?? null, lng: e.lng ?? null });
       setLoading(false);
     })();
   }, [id, nav]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
-  async function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent, submit = false) {
     e.preventDefault();
     if (!f.starts || !f.ends || f.ends <= f.starts) return toast("Check the start and end times", "err");
     if (poster && poster.size > 3 * 1024 * 1024) return toast("Poster must be under 3 MB", "err");
     setBusy(true);
     try {
       const row = { title: f.title.trim(), description: f.description.trim() || null, venue: f.venue.trim() || null, school: f.school.trim() || null,
-        starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), visibility: f.visibility, category: f.category || null };
+        starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), visibility: f.visibility, category: f.category || null, lat: f.lat, lng: f.lng };
       let eventId = id;
       if (editing) {
         const { error } = await supabase.from("events").update(row).eq("id", id!);
@@ -63,7 +68,18 @@ export default function EventForm() {
         if (up) toast("Event saved, but the poster failed: " + up.message, "err");
         else await supabase.from("events").update({ poster_path: path }).eq("id", eventId);
       }
-      toast(editing ? "Saved" : "Event created as a draft. Publish it when ready.", "ok");
+      if (submit && !editing) {
+        const paid = types.some((t) => Number(t.price || 0) > 0);
+        if (paid && !hasPayout) {
+          toast("Draft saved. Add your payout account, then send it for review.", "ok");
+          return nav(`/me/payouts?next=${encodeURIComponent(`/e/${eventId}/manage`)}`, { replace: true });
+        }
+        const { error: e3 } = await supabase.from("events").update({ status: "published" }).eq("id", eventId!);
+        if (e3) { toast("Draft saved, but it couldn't be sent for review: " + errText(e3), "err"); return nav(`/e/${eventId}/manage`, { replace: true }); }
+        toast("Sent for review. We'll let you know once it's live.", "ok");
+        return nav(`/e/${eventId}/manage`, { replace: true });
+      }
+      toast(editing ? "Saved" : "Saved as a draft. Send it for review from Manage when you're ready.", "ok");
       nav(`/e/${eventId}/manage`, { replace: true });
     } catch (err) { toast(errText(err), "err"); }
     setBusy(false);
@@ -85,11 +101,11 @@ export default function EventForm() {
   return (
     <Shell hideNav>
       <PageHead title={editing ? "Edit event" : "Create event"} back={back} action={<span className="muted small">{step + 1}/{steps.length}</span>} />
-      <form className="page narrow stack wizard" onSubmit={(e) => { e.preventDefault(); if (step < last) next(); else save(e); }}>
+      <form className="page narrow stack wizard" onSubmit={(e) => { e.preventDefault(); if (step < last) next(); else save(e, !editing); }}>
         <div className="steps" aria-hidden>{steps.map((n, i) => <span key={n} className={i <= step ? "on" : ""} />)}</div>
         <div className="step-head">
           <h2>{{ "Basics": "The basics", "Time & place": "Time and location", "Tickets": "Tickets and pricing", "Review": "Review and create" }[stepName]}</h2>
-          <p className="muted">{{ "Basics": "Name, poster and description. You can always edit later.", "Time & place": "A clear time and place helps people plan.", "Tickets": "Add at least one ticket: free or paid. You can add more later.", "Review": editing ? "Check everything, then save." : "Your event is saved as a draft. From the next screen, send it for a quick review and it goes live once approved." }[stepName]}</p>
+          <p className="muted">{{ "Basics": "Name, poster and description. You can always edit later.", "Time & place": "A clear time and place helps people plan.", "Tickets": "Add at least one ticket: free or paid. You can add more later.", "Review": editing ? "Check everything, then save." : "Send it for a quick review and it goes live once approved, usually within a few hours. Or save it as a draft and finish later." }[stepName]}</p>
         </div>
 
         {stepName === "Basics" && <>
@@ -116,9 +132,15 @@ export default function EventForm() {
           <label className="field"><span>Starts</span><input type="datetime-local" value={f.starts} onChange={set("starts")} required /></label>
           <label className="field"><span>Ends</span><input type="datetime-local" value={f.ends} onChange={set("ends")} required /></label>
           <small className="muted">Times are Nigeria time (WAT).</small>
-          <label className="field"><span>Venue</span><input value={f.venue} onChange={set("venue")} maxLength={160} placeholder="e.g. Main Auditorium, Ilorin" /></label>
-          <label className="field"><span>School or city <em className="opt-pill">Optional</em></span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="Helps people nearby find it" /></label>
-          {f.venue && <a className="link small" href={mapsUrl([f.venue, f.school].filter(Boolean).join(", "))} target="_blank" rel="noreferrer">Check this place on Google Maps ↗</a>}
+          <label className="field"><span>Venue</span><input value={f.venue} onChange={set("venue")} maxLength={160} placeholder="e.g. Main Auditorium, Unilorin" autoComplete="off" /></label>
+          <div className="field"><span>Pin it on the map <em className="opt-pill">Optional</em></span>
+            <MapPicker query={f.venue} value={f.lat != null && f.lng != null ? { lat: f.lat, lng: f.lng } : null}
+              onChange={(p, place) => setF((cur) => ({ ...cur, lat: p ? p.lat : null, lng: p ? p.lng : null,
+                venue: place?.name && (!cur.venue || cur.venue.length < 3) ? place.name : cur.venue,
+                school: place?.area && !cur.school ? place.area.slice(0, 80) : cur.school }))} />
+            <small className="muted">Pick a suggestion or tap the map. Guests get a map and directions on the event page.</small>
+          </div>
+          <label className="field"><span>School or city <em className="opt-pill">Optional</em></span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="e.g. Ilorin, Kwara" /></label>
         </>}
 
         {stepName === "Tickets" && <>
@@ -152,9 +174,14 @@ export default function EventForm() {
           </div>
         )}
 
+        {stepName === "Review" && !editing && types.some((t) => Number(t.price || 0) > 0) && hasPayout === false && (
+          <div className="notice review-gate"><b>One more step for paid tickets:</b> add the bank account your ticket money goes to. "Send for review" saves your draft and takes you there.</div>
+        )}
         <div className="wizard-bar">
-          {step > 0 && <button type="button" className="btn lg" onClick={back}>Back</button>}
-          <button className="btn primary lg grow-btn" disabled={busy}>{busy ? "Saving..." : step < last ? "Continue" : editing ? "Save changes" : "Create draft"}</button>
+          {step > 0 && step < last && <button type="button" className="btn lg" onClick={back}>Back</button>}
+          {step === last && !editing && <button type="button" className="btn lg ghost-btn" disabled={busy} onClick={(e) => save(e as unknown as React.FormEvent, false)}>Save draft</button>}
+          {step === last && editing && <button type="button" className="btn lg" onClick={back}>Back</button>}
+          <button className="btn primary lg grow-btn" disabled={busy}>{busy ? "Saving…" : step < last ? "Continue" : editing ? "Save changes" : "Send for review"}</button>
         </div>
       </form>
     </Shell>

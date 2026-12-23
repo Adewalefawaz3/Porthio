@@ -1,6 +1,6 @@
 import { STATUS_LABEL } from "./Events";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import { Empty, Icon, Spinner, Tabs, toast } from "../components/ui";
 import { PAYMENTS_ENABLED, errText, rpc, supabase } from "../lib/supabase";
@@ -38,6 +38,7 @@ export default function Manage() {
 
 function Overview({ d, reload }: { d: any; reload: () => void }) {
   const e = d.event;
+  const nav = useNavigate();
   const [sales, setSales] = useState<any[] | null>(null);
   useEffect(() => { rpc<any[]>("event_sales", { _event: e.id }).then(setSales).catch(() => setSales([])); }, [e.id]);
   async function setStatus(status: string) {
@@ -45,6 +46,10 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
     const msg = first ? "Send this event for review? The Porthio team checks new events, usually within a few hours, then it goes live." : status === "published" ? "Publish this event again? People can see it and get tickets." : status === "cancelled" ? "Cancel this event? Ticket holders will see it as cancelled. Refunds are handled by you." : "Hide this event? It goes back to draft.";
     if (!confirm(msg)) return;
     const { error } = await supabase.from("events").update({ status }).eq("id", e.id);
+    if (error && /bank account|payout/i.test(error.message)) {
+      toast("Add your payout account first. You'll come straight back here.", "info");
+      return nav(`/me/payouts?next=${encodeURIComponent(`/e/${e.id}/manage`)}`);
+    }
     if (error) return toast(errText(error), "err");
     toast(first ? "Sent for review. We'll publish it once it's checked." : "Updated", "ok"); reload();
   }
@@ -259,12 +264,13 @@ function Helpers({ id }: { id: string }) {
 }
 
 function PayoutNotice() {
+  const back = `/me/payouts?next=${encodeURIComponent(window.location.pathname)}`;
   const [p, setP] = useState<any>(undefined);
   useEffect(() => { supabase.from("organizer_payouts").select("bank_name, account_last4, account_name").maybeSingle().then(({ data }) => setP(data)); }, []);
   if (p === undefined) return null;
   return p
-    ? <small className="muted"><Icon name="check" size={13} /> Ticket money goes to {p.account_name} · {p.bank_name} ••{p.account_last4}. Porthio keeps 4%. <Link to="/me/payouts" className="link">Change</Link></small>
-    : <div className="notice"><b>Add your bank account</b> to sell paid tickets. Money goes straight to you, minus Porthio's 4%. <Link to="/me/payouts" className="link">Add payout account</Link></div>;
+    ? <small className="muted"><Icon name="check" size={13} /> Ticket money goes to {p.account_name} · {p.bank_name} ••{p.account_last4}. Porthio keeps 4%. <Link to={back} className="link">Change</Link></small>
+    : <div className="notice"><b>Add your bank account</b> to sell paid tickets. Money goes straight to you, minus Porthio's 4%. <Link to={back} className="link">Add payout account</Link></div>;
 }
 
 function Promoters({ id }: { id: string }) {

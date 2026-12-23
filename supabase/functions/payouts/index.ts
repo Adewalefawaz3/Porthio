@@ -35,6 +35,37 @@ Deno.serve(async (req) => {
 
     const acct = String(body.account_number || "").replace(/\D/g, "");
     const bank = String(body.bank_code || "");
+    // "find": the organiser typed only the account number. Try the banks it could belong to and
+    // return the ones where Paystack finds an account name, so they can just tap theirs.
+    if (action === "find") {
+      if (!/^\d{10}$/.test(acct)) return json({ error: "Enter the 10-digit account number." }, 400);
+      if (!banksCache) {
+        const out = await ps("/bank?country=nigeria&currency=NGN&perPage=200");
+        banksCache = { at: Date.now(), list: (out.data || []).filter((b: any) => b.active !== false && !b.is_deleted).map((b: any) => ({ code: b.code, name: b.name })) };
+      }
+      const all = banksCache.list as { code: string; name: string }[];
+      const pick = (re: RegExp) => all.find((b) => re.test(b.name));
+      // phone-number accounts (OPay, PalmPay, Moniepoint, Kuda) don't follow the NUBAN check digit, so always try them
+      const fintechs = [/^OPay/i, /^PalmPay/i, /Moniepoint/i, /^Kuda/i].map(pick).filter(Boolean) as { code: string; name: string }[];
+      // classic banks: keep only those whose NUBAN check digit matches this number
+      const W = [3, 7, 3, 3, 7, 3, 3, 7, 3, 3, 7, 3];
+      const nubanOk = (code: string) => {
+        if (!/^\d{3}$/.test(code)) return false;
+        const d = (code + acct.slice(0, 9)).split("").map(Number);
+        const sum = d.reduce((n, x, i) => n + x * W[i], 0);
+        return ((10 - (sum % 10)) % 10) === Number(acct[9]);
+      };
+      const classic = all.filter((b) => nubanOk(b.code)).slice(0, 8);
+      const tries = [...fintechs, ...classic.filter((b) => !fintechs.some((f) => f.code === b.code))].slice(0, 12);
+      const results = await Promise.allSettled(tries.map(async (b) => {
+        const r = await ps(`/bank/resolve?account_number=${acct}&bank_code=${encodeURIComponent(b.code)}`);
+        if (r.status && r.data?.account_name) return { code: b.code, name: b.name, account_name: r.data.account_name };
+        throw new Error("no");
+      }));
+      const found = results.filter((r) => r.status === "fulfilled").map((r) => (r as PromiseFulfilledResult<unknown>).value);
+      return json({ found });
+    }
+
     if (action === "resolve" || action === "save") {
       if (!/^\d{10}$/.test(acct) || !bank) return json({ error: "Enter the 10-digit account number and pick a bank." }, 400);
       const r = await ps(`/bank/resolve?account_number=${acct}&bank_code=${encodeURIComponent(bank)}`);
