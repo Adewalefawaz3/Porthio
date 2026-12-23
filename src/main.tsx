@@ -7,6 +7,11 @@ import { captureRef } from "./lib/ref";
 import "./styles.css";
 
 applyTheme();
+// After a new version goes live, old lazy-loaded screens disappear: reload once to pick up the new files.
+window.addEventListener("vite:preloadError", (e) => {
+  try { if (sessionStorage.getItem("porthio.reloaded")) return; sessionStorage.setItem("porthio.reloaded", "1"); } catch { /* ignore */ }
+  e.preventDefault(); location.reload();
+});
 captureRef();
 
 function Setup() {
