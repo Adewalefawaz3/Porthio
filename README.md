@@ -72,12 +72,12 @@ Then **Authentication → Sign In / Providers → Email**:
 
 ### Step 5. Google sign-in (optional, about 10 minutes)
 
-1. Go to console.cloud.google.com → create a project → **APIs & Services → OAuth consent screen** → External → fill in app name "Porthio" and your email → save.
+1. Turn on 2-step verification for your Google account first (Google Cloud blocks access without it). Then go to console.cloud.google.com → create a project → **APIs & Services → OAuth consent screen** → External → fill in app name "Porthio" and your email → save.
 2. **Credentials → Create credentials → OAuth client ID** → Web application.
-   - Authorized JavaScript origins: `https://porthio.pages.dev`
+   - Authorized JavaScript origins: `https://porthio.com`
    - Authorized redirect URIs: `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (Supabase shows this exact URL on its Google provider page)
 3. Copy the Client ID and Client secret into Supabase → **Authentication → Providers → Google** → enable → save.
-4. In Cloudflare set `VITE_GOOGLE_ENABLED` to `true` and redeploy.
+4. That's it: the app checks Supabase and shows the Google button by itself once Google is enabled.
 
 On shared computers the Google button is hidden on purpose, so nobody's Google account stays signed in on a café PC.
 

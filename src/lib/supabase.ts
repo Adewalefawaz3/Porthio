@@ -3,6 +3,14 @@ import { createClient } from "@supabase/supabase-js";
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 export const GOOGLE_ENABLED = import.meta.env.VITE_GOOGLE_ENABLED === "true";
+// Asks Supabase whether Google sign-in is switched on, so the button appears without a rebuild.
+let googleCheck: Promise<boolean> | null = null;
+export function googleEnabled(): Promise<boolean> {
+  if (!googleCheck) googleCheck = fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: KEY } })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => !!(j && j.external && j.external.google) || GOOGLE_ENABLED)
+    .catch(() => GOOGLE_ENABLED);
+  return googleCheck;
+}
 export const PAYMENTS_ENABLED = import.meta.env.VITE_PAYMENTS_ENABLED === "true";
 export const CONFIGURED = !!SUPABASE_URL && !!KEY;
 
