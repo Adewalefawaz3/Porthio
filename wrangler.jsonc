@@ -10,6 +10,8 @@
     "SUPABASE_ANON_KEY": "sb_publishable_S_e88Xy1jyeunDcp3Cm-1Q_ghQExaLB"
   },
   // Live domain. www.porthio.com is sent to porthio.com by a Cloudflare redirect rule.
+  // Keep the old porthio.adewalefawaz3.workers.dev address alive: shared links still open and are sent to porthio.com.
+  "workers_dev": true,
   "routes": [
     { "pattern": "porthio.com", "custom_domain": true },
     { "pattern": "www.porthio.com", "custom_domain": true }
