@@ -6,6 +6,7 @@ import { Avatar, Empty, Icon, Spinner, toast } from "../components/ui";
 import { errText, rpc } from "../lib/supabase";
 import { linkList, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
+import { useAuth } from "../lib/auth";
 
 type PublicProfile = {
   id: string; display_name: string; username: string; avatar_path: string | null; bio: string | null; school: string | null;
@@ -19,15 +20,17 @@ const joinedLabel = (iso: string) => "Joined " + new Intl.DateTimeFormat("en-NG"
 /** Public profile: porthio.com/u/username */
 export default function Profile() {
   const { username = "" } = useParams();
+  const { session } = useAuth();
+  const back = session ? "/chats" : "/";
   const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
   useEffect(() => {
     setP(undefined);
     rpc<PublicProfile | null>("public_profile", { _username: username }).then((r) => setP(r || null)).catch((e) => { toast(errText(e), "err"); setP(null); });
   }, [username]);
 
-  if (p === undefined) return <Shell><PageHead title="Profile" back="/chats" /><div className="page narrow"><Spinner /></div></Shell>;
+  if (p === undefined) return <Shell><PageHead title="Profile" back={back} /><div className="page narrow"><Spinner /></div></Shell>;
   if (p === null) return (
-    <Shell><PageHead title="Profile" back="/chats" />
+    <Shell><PageHead title="Profile" back={back} />
       <div className="page narrow"><Empty title="Profile not found" text={`There's no one called @${username} on Porthio. Check the spelling, or the account may have been deleted.`} action={<Link className="btn" to="/explore">Explore Porthio</Link>} /></div>
     </Shell>
   );
@@ -36,7 +39,7 @@ export default function Profile() {
   const share = async () => { if ((await shareOrCopy(`${p.display_name} on Porthio`, `${location.origin}/u/${p.username}`)) === "copied") toast("Profile link copied"); };
   return (
     <Shell>
-      <PageHead title={"@" + p.username} back="/chats" action={<button className="icon-btn" aria-label="Share profile" onClick={share}><Icon name="share" /></button>} />
+      <PageHead title={"@" + p.username} back={back} action={<button className="icon-btn" aria-label="Share profile" onClick={share}><Icon name="share" /></button>} />
       <div className="page narrow stack">
         <section className="pp-head">
           <Avatar name={p.display_name} seed={p.id} path={p.avatar_path} size={96} />
@@ -54,12 +57,19 @@ export default function Profile() {
           )}
           <div className="pp-stats">
             <div><b>{p.hosted_count}</b><small>{p.hosted_count === 1 ? "event hosted" : "events hosted"}</small></div>
-            {!p.is_me && <div><b>{p.shared_groups}</b><small>{p.shared_groups === 1 ? "group in common" : "groups in common"}</small></div>}
+            {!p.is_me && session && <div><b>{p.shared_groups}</b><small>{p.shared_groups === 1 ? "group in common" : "groups in common"}</small></div>}
           </div>
           <div className="row gap center-row">
             {p.is_me ? <Link className="btn primary" to="/me?edit=1"><Icon name="edit" size={16} /> Edit profile</Link> : null}
             <button className="btn" onClick={share}><Icon name="share" size={16} /> Share profile</button>
           </div>
+          {!session && (
+            <div className="card pp-cta">
+              <strong>Chat and go to events with {p.display_name.split(" ")[0]} on Porthio</strong>
+              <small className="muted">Group chats, communities and event tickets. Free, and no phone number needed.</small>
+              <Link className="btn primary" to={`/auth?mode=signup&next=${encodeURIComponent("/u/" + p.username)}`}>Create your free account</Link>
+            </div>
+          )}
         </section>
 
         <section>

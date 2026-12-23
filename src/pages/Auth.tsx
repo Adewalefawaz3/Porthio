@@ -116,7 +116,7 @@ export default function Auth() {
                   <input value={uname} onChange={(e) => setUname(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20))} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="yourname" required />
                   {unameOk === true && <span className="un-ok"><Icon name="check" size={16} /></span>}
                 </span>
-                <small className={unameOk === false ? "danger-text" : unameOk ? "ok-text" : "muted"}>{unameOk === false ? `@${uname} is taken. Try another one.` : unameOk ? `@${uname} is available` : "Friends use this to find and @mention you. 3–20 characters: letters, numbers, dots (.) or underscores (_)."}</small>
+                <small className={unameOk === false ? "danger-text" : unameOk ? "ok-text" : "muted"}>{unameOk === false ? `@${uname} is taken. Try another one.` : unameOk ? `@${uname} is available` : "How friends find and @mention you. 3–20 letters, numbers, dots or underscores."}</small>
               </label>
               <label className="field"><span>Name <em className="muted">(optional)</em></span>
                 <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} placeholder="Shown in chats, e.g. Adewale" />
