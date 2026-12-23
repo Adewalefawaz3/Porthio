@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageMeta } from "../lib/seo";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import EventCover from "../components/EventCover";
@@ -12,6 +13,24 @@ import { MapView } from "../components/EventMap";
 const TZ = "Africa/Lagos";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-NG", { timeZone: TZ, ...o }).format(new Date(iso));
 export const mapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+
+// "Add to calendar": Google Calendar link, or an .ics file for Apple Calendar / Outlook.
+const calStamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const placeOf = (e: any) => (e.lat != null && e.lng != null ? `${e.venue || ""} (${e.lat},${e.lng})` : [e.venue, e.school].filter(Boolean).join(", "));
+function googleCal(e: any) {
+  const q = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${calStamp(e.starts_at)}/${calStamp(e.ends_at)}`, details: `${(e.description || "").slice(0, 600)}\n\n${location.origin}/e/${e.id}`, location: placeOf(e) });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+function downloadIcs(e: any) {
+  const esc = (t: string) => t.replace(/[\\;,]/g, (m) => "\\" + m).replace(/\n/g, "\\n");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porthio//Events//EN", "BEGIN:VEVENT", `UID:${e.id}@porthio.com`, `DTSTAMP:${calStamp(new Date().toISOString())}`,
+    `DTSTART:${calStamp(e.starts_at)}`, `DTEND:${calStamp(e.ends_at)}`, `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(placeOf(e))}`,
+    `DESCRIPTION:${esc(`${(e.description || "").slice(0, 600)}\n\n${location.origin}/e/${e.id}`)}`, `URL:${location.origin}/e/${e.id}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = `${e.title.replace(/[^\w ]+/g, "").trim() || "event"}.ics`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 /** Vertical date strip shown beside the poster. */
 export function DateRail({ iso }: { iso: string }) {
@@ -58,6 +77,7 @@ export default function EventPage() {
   const { session, profile } = useAuth();
   const nav = useNavigate();
   const [d, setD] = useState<any>(undefined);
+  usePageMeta(d?.event?.title || null, d?.event?.description || null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmT, setConfirmT] = useState<any>(null);
   const [report, setReport] = useState<{ type: "event"; id: string } | null>(null);
@@ -151,7 +171,12 @@ export default function EventPage() {
           {canChat ? <span className="pill accent">Open</span> : <Icon name="lock" size={18} />}
         </button>
 
-        <section><h2 className="sec">Gate access</h2><BoardingPass start={e.starts_at} end={e.ends_at} venue={e.venue} school={e.school} /></section>
+        <section><h2 className="sec">Gate access</h2><BoardingPass start={e.starts_at} end={e.ends_at} venue={e.venue} school={e.school} />
+          {!ended && <div className="map-tools cal-tools">
+            <a className="btn sm" href={googleCal(e)} target="_blank" rel="noreferrer"><Icon name="calendar" size={15} /> Google Calendar</a>
+            <button className="btn sm" onClick={() => downloadIcs(e)}><Icon name="download" size={15} /> Apple / Outlook</button>
+          </div>}
+        </section>
         {e.lat != null && e.lng != null && <section><h2 className="sec">Location</h2><MapView at={{ lat: e.lat, lng: e.lng }} label={e.venue || e.title} /></section>}
 
         <section ref={ticketsRef}>

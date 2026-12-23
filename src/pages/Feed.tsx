@@ -6,6 +6,7 @@ import { errText, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { dateTime, naira, shareOrCopy } from "../lib/util";
 import { eventCat } from "../lib/categories";
+import { usePageMeta } from "../lib/seo";
 
 type Ev = { id: string; title: string; starts_at: string; ends_at?: string | null; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name: string; min_price: number | null; has_free: boolean; sold_out: boolean };
 
@@ -21,6 +22,7 @@ function when(e: Ev) {
 
 /** TikTok-style full-screen event feed: swipe up for the next event, double-tap to save. */
 export default function Feed() {
+  usePageMeta("Discover events");
   const nav = useNavigate();
   const { session } = useAuth();
   const [rows, setRows] = useState<Ev[] | null>(null);

@@ -1319,3 +1319,16 @@ button.choice-card.on svg { color: var(--primary); }
 .review-gate { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
 :root[data-theme="dark"] .map-box .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85); }
 .map-box .leaflet-control-attribution { font-size: 10px; }
+
+/* ===== v18: spacing fixes (".card" was resetting display on stacked/row cards) ===== */
+.card.stack { display: flex; flex-direction: column; gap: 12px; }
+.card.row { display: flex; align-items: center; }
+.card.row.between { justify-content: space-between; }
+.card.pp-cta { display: flex; }
+.card .field + .btn, .card .ifield + .btn { margin-top: 4px; }
+.pay-note { display: block; line-height: 1.5; }
+.pay-note a { margin-left: 4px; }
+.ev-when { display: block; margin-top: 2px; }
+.card h3 { margin: 0; }
+.card > .btn.block + small, .card > small.center { margin-top: 2px; }
+.cal-tools { margin-top: 10px; }

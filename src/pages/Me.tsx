@@ -10,6 +10,7 @@ import { errText, isSharedDevice, rpc, supabase } from "../lib/supabase";
 import { applyTheme, getTheme, type ThemePref } from "../lib/theme";
 import { LINK_KINDS, cleanLink, linkList, type LinkKind, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
+import { usePageMeta } from "../lib/seo";
 
 let deferredPrompt: any = null;
 if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
@@ -17,6 +18,7 @@ if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt"
 const BIO_MAX = 160;
 
 export default function Me() {
+  usePageMeta("Profile");
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { session, profile, refreshProfile, signOut } = useAuth();

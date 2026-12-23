@@ -5,11 +5,13 @@ import { Shell } from "../components/Shell";
 import { Avatar, ErrorBox, Icon } from "../components/ui";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, clock, dayLabel } from "../lib/util";
+import { usePageMeta } from "../lib/seo";
 
 type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null; community_id?: string | null; community_name?: string | null };
 type MyComm = { id: string; name: string; avatar_path: string | null; role: string; unread: number; pending_requests: number };
 
 export default function Chats() {
+  usePageMeta("Chats");
   const [groups, setGroups] = useState<G[] | null>(null);
   const [today, setToday] = useState<any[]>([]);
   const [waiting, setWaiting] = useState<any[]>([]);

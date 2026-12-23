@@ -63,7 +63,7 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
         {e.status === "pending" && <div className="notice">In review. The Porthio team checks new events before they go live. You'll see it here once it's approved.</div>}
         {e.status === "rejected" && <div className="notice err"><b>Needs changes.</b> {e.review_note || "Edit the details and send it again."}</div>}
         <PayoutNotice />
-        <small className="muted">{dateTime(e.starts_at)} · {e.venue}</small>
+        <small className="muted ev-when"><Icon name="calendar" size={13} /> {dateTime(e.starts_at)}{e.venue ? " · " + e.venue : ""}</small>
         <div className="row gap wrap">
           {(e.status === "draft" || e.status === "rejected") && <button className="btn primary sm" onClick={() => setStatus("published")}>{e.approved_at ? "Publish" : "Send for review"}</button>}
           {e.status === "pending" && <button className="btn sm" onClick={() => setStatus("draft")}>Withdraw</button>}
@@ -269,7 +269,7 @@ function PayoutNotice() {
   useEffect(() => { supabase.from("organizer_payouts").select("bank_name, account_last4, account_name").maybeSingle().then(({ data }) => setP(data)); }, []);
   if (p === undefined) return null;
   return p
-    ? <small className="muted"><Icon name="check" size={13} /> Ticket money goes to {p.account_name} · {p.bank_name} ••{p.account_last4}. Porthio keeps 4%. <Link to={back} className="link">Change</Link></small>
+    ? <small className="muted pay-note"><Icon name="check" size={13} /> Ticket money goes to {p.account_name} · {p.bank_name} ••{p.account_last4}. Porthio keeps 4%. <Link to={back} className="link">Change</Link></small>
     : <div className="notice"><b>Add your bank account</b> to sell paid tickets. Money goes straight to you, minus Porthio's 4%. <Link to={back} className="link">Add payout account</Link></div>;
 }
 

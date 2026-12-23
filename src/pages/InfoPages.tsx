@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { usePageMeta } from "../lib/seo";
 import { Brand } from "../components/ui";
 
 export const CONTACT_EMAIL = "support@porthio.com";
@@ -111,6 +112,7 @@ const PAGES: Record<string, { title: string; body: JSX.Element }> = {
 
 export default function InfoPages({ page }: { page: keyof typeof PAGES | string }) {
   const p = PAGES[page] || PAGES.about;
+  usePageMeta(p.title.replace(/ · Porthio$/, ""));
   return (
     <div className="info-doc">
       <header className="land-top"><Link to="/"><Brand size={30} /></Link><Link to="/" className="btn sm">Home</Link></header>

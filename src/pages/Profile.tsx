@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePageMeta } from "../lib/seo";
 import { Link, useParams } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import EventCover from "../components/EventCover";
@@ -23,6 +24,7 @@ export default function Profile() {
   const { session } = useAuth();
   const back = session ? "/chats" : "/";
   const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
+  usePageMeta(p ? `${p.display_name} (@${p.username})` : null, p?.bio || null);
   useEffect(() => {
     setP(undefined);
     rpc<PublicProfile | null>("public_profile", { _username: username }).then((r) => setP(r || null)).catch((e) => { toast(errText(e), "err"); setP(null); });

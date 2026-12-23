@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth";
 import { approxLocation, deviceName } from "../lib/device";
 import { Brand, Icon, Logo, Spinner, toast } from "../components/ui";
 import { ChatMock } from "./Landing";
+import { usePageMeta } from "../lib/seo";
 
 type Mode = "signin" | "signup" | "forgot" | "code" | "verify" | "newpw" | "qr";
 type VerifyKind = "signup" | "email" | "recovery";
@@ -22,6 +23,7 @@ const TITLES: Record<Mode, [string, string]> = {
 };
 
 export default function Auth() {
+  usePageMeta("Sign in or create an account");
   const [params] = useSearchParams();
   const nav = useNavigate();
   const { session } = useAuth();

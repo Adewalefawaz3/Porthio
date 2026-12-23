@@ -2,6 +2,7 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Brand, Icon } from "../components/ui";
 import { SiteFooter } from "./InfoPages";
+import { usePageMeta } from "../lib/seo";
 
 /** Little phone-style chat preview used on the home and sign-in pages. */
 export function ChatMock() {
@@ -25,6 +26,7 @@ export function ChatMock() {
 }
 
 export default function Landing() {
+  usePageMeta(null);
   const { session } = useAuth();
   if (session) return <Navigate to="/chats" replace />;
   return (

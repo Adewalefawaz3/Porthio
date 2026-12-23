@@ -13,10 +13,11 @@ type R = { id: string; target_type: "message" | "group" | "event"; target_id: st
  * and has its own sign-in (separate from the app). Only platform admins get in; the database
  * refuses the data to anyone else. Address: /ops-w4zh29wbr3wm (set in App.tsx). Keep it private. */
 
-type Sec = "overview" | "review" | "reports" | "users" | "admins";
+type Sec = "overview" | "review" | "events" | "reports" | "users" | "admins";
 const NAV: { id: Sec; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "chart" },
   { id: "review", label: "Event reviews", icon: "calendar" },
+  { id: "events", label: "All events", icon: "ticket" },
   { id: "reports", label: "Reports", icon: "flag" },
   { id: "users", label: "Users", icon: "users" },
   { id: "admins", label: "Admins", icon: "shield" },
@@ -71,6 +72,7 @@ export default function Admin() {
         <div className="ops-body">
           {sec === "overview" && <Stats />}
           {sec === "review" && <Reviews />}
+          {sec === "events" && <AllEvents />}
           {sec === "reports" && <Reports />}
           {sec === "users" && <Users />}
           {sec === "admins" && <Admins />}
@@ -310,6 +312,58 @@ function Reviews() {
               <button className="btn primary sm" onClick={() => decide(e.id, true)}><Icon name="check" size={15} /> Approve</button>
               <button className="btn sm danger" onClick={() => decide(e.id, false)}>Needs changes</button>
               <Link className="btn sm" to={`/e/${e.id}`}>Open page</Link>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type AE = { id: string; title: string; status: string; starts_at: string; ends_at: string; venue: string | null; category: string | null; poster_path: string | null; organizer_name: string; organizer_username: string | null; tickets: number; paid_orders: number; revenue_kobo: number; created_at: string };
+const ST: Record<string, string> = { draft: "Draft", pending: "In review", published: "Live", rejected: "Needs changes", cancelled: "Cancelled" };
+
+function AllEvents() {
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("all");
+  const [rows, setRows] = useState<AE[] | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => { setError(""); arpc<AE[]>("admin_events", { _q: q.trim() || null, _status: status }).then(setRows).catch((e) => setError(errText(e))); }, [q, status]);
+  useEffect(() => { const t = setTimeout(load, 300); return () => clearTimeout(t); }, [load]);
+  async function cancel(e: AE) {
+    if (!confirm(`Cancel "${e.title}"? Ticket holders will see it as cancelled.`)) return;
+    try { await arpc("admin_set_event_status", { _id: e.id, _status: "cancelled" }); toast("Event cancelled", "ok"); load(); } catch (err) { toast(errText(err), "err"); }
+  }
+  async function remove(e: AE) {
+    if (e.paid_orders > 0) return toast("This event has paid tickets. Cancel it instead, and refund buyers on Paystack.", "err");
+    const typed = prompt(`Delete "${e.title}" for good? Its tickets, guest list and event chat go too. This can't be undone.\n\nType DELETE to confirm.`);
+    if (typed?.trim().toUpperCase() !== "DELETE") return;
+    try { await arpc("admin_delete_event", { _id: e.id }); toast("Event deleted", "ok"); load(); } catch (err) { toast(errText(err), "err"); }
+  }
+  return (
+    <div className="stack">
+      <div className="row gap wrap">
+        <label className="search-pill grow"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, venue or organiser" /></label>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+          <option value="all">All statuses</option>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      {error && <ErrorBox error={error} onRetry={load} />}
+      {!rows && !error && <Spinner />}
+      {rows?.length === 0 && <Empty title="No events" text="Nothing matches that search." />}
+      {rows?.map((e) => (
+        <div key={e.id} className="card review-card">
+          <div className="rv-cover"><EventCover title={e.title} poster={e.poster_path} category={e.category} /></div>
+          <div className="stack grow">
+            <div>
+              <div className="row between"><strong>{e.title}</strong><span className={"pill st-" + e.status}>{ST[e.status] || e.status}</span></div>
+              <small className="muted block">{dateTime(e.starts_at)}{e.venue ? " · " + e.venue : ""}</small>
+              <small className="muted block">by {e.organizer_name}{e.organizer_username ? " (@" + e.organizer_username + ")" : ""} · {e.tickets} tickets{e.paid_orders ? ` · ${naira(e.revenue_kobo)} paid` : ""}</small>
+            </div>
+            <div className="row gap wrap">
+              <Link className="btn sm" to={`/e/${e.id}`}>Open page</Link>
+              {e.status !== "cancelled" && <button className="btn sm" onClick={() => cancel(e)}>Cancel</button>}
+              <button className="btn sm danger" onClick={() => remove(e)}><Icon name="trash" size={15} /> Delete</button>
             </div>
           </div>
         </div>

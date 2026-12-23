@@ -8,12 +8,14 @@ import { errText, rpc } from "../lib/supabase";
 import { groupCat } from "../lib/categories";
 import { CategorySelect } from "../components/CategorySelect";
 import { dateTime, naira } from "../lib/util";
+import { usePageMeta } from "../lib/seo";
 
 type Comm = { id: string; name: string; description: string | null; avatar_path: string | null; category: string | null; member_count: number; room_count: number; join_mode: string; joining_paused: boolean; is_member: boolean; has_request: boolean };
 type Ev = { id: string; title: string; starts_at: string; venue: string | null; poster_path: string | null; category: string | null; min_price: number | null; has_free: boolean };
 
 /** Explore: public communities and upcoming events. Private groups never appear here. */
 export default function Explore() {
+  usePageMeta("Explore", "Find communities to join and events happening near you.");
   const { session } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState("");

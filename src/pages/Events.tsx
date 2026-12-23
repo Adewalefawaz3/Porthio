@@ -7,6 +7,7 @@ import { Empty, ErrorBox, Icon, Spinner, Tabs } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { dateTime, naira } from "../lib/util";
+import { usePageMeta } from "../lib/seo";
 
 type Ev = { id: string; title: string; starts_at: string; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name?: string; min_price?: number | null; has_free?: boolean; sold_out?: boolean; status?: string; my_role?: string };
 export const STATUS_LABEL: Record<string, string> = { draft: "Draft", pending: "In review", published: "Live", rejected: "Needs changes", cancelled: "Cancelled" };
@@ -37,6 +38,7 @@ export function EventCard({ e }: { e: Ev }) {
 }
 
 export default function Events() {
+  usePageMeta("Events near you", "Find parties, concerts, campus events and meetups across Nigeria. Free or paid tickets with a QR pass.");
   const { session } = useAuth();
   const [params, setParams] = useSearchParams();
   const t0 = params.get("tab");

@@ -6,10 +6,12 @@ import { Empty, ErrorBox, Icon, Spinner } from "../components/ui";
 import { mapsUrl } from "./EventPage";
 import { errText, rpc } from "../lib/supabase";
 import { dateTime, naira } from "../lib/util";
+import { usePageMeta } from "../lib/seo";
 
 type Tk = { id: string; event_id: string; title: string; starts_at: string; ends_at: string; venue: string | null; event_status: string; type_name: string; price_kobo: number; code: string; qr_token: string; status: string; checked_in_at: string | null };
 
 export default function Tickets() {
+  usePageMeta("My tickets");
   const [rows, setRows] = useState<Tk[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { rpc<Tk[]>("my_tickets").then(setRows).catch((e) => setError(errText(e))); }, []);
