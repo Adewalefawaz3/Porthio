@@ -32,13 +32,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
     setProfile(p as Profile | null);
     setIsAdmin(!!a);
+    try { if (p) localStorage.setItem("porthio.profile." + s.user.id, JSON.stringify(p)); } catch { /* storage off */ }
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
+    // Show the app as soon as we know who's signed in; the profile comes from a local copy, then refreshes.
+    supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      await loadProfile(data.session);
-      setLoading(false);
+      let cached = false;
+      if (data.session) {
+        try { const c = localStorage.getItem("porthio.profile." + data.session.user.id); if (c) { setProfile(JSON.parse(c)); cached = true; } } catch { /* ignore */ }
+      }
+      const fresh = loadProfile(data.session);
+      if (cached) setLoading(false); else fresh.finally(() => setLoading(false));
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
