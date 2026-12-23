@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { pushMessage } from "../../lib/push";
 import { Avatar, Icon, ReportSheet, Sheet, toast } from "../ui";
 import { NewPoll, PollCard, usePolls } from "./PollKit";
 import { EmojiPanel } from "./EmojiPanel";
@@ -156,6 +157,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
         }, p.blob ? 30000 : 15000);
         stick.current = true;
         add([m]);
+        if (m?.id) pushMessage(m.id); // alert members whose Porthio is closed
         return;
       } catch (e) {
         const msg = errText(e);

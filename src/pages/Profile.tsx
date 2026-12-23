@@ -13,7 +13,9 @@ type PublicProfile = {
   id: string; display_name: string; username: string; avatar_path: string | null; bio: string | null; school: string | null;
   links: Links; joined: string; is_me: boolean | null; shared_groups: number; hosted_count: number;
   events: { id: string; title: string; starts_at: string; poster_path: string | null; venue: string | null; category: string | null }[];
+  past_events?: { id: string; title: string; starts_at: string; poster_path: string | null; venue: string | null; category: string | null; attendees: number }[];
 };
+const pastWhen = (iso: string) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 const joinedLabel = (iso: string) => "Joined " + new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric" }).format(new Date(iso));
@@ -87,6 +89,19 @@ export default function Profile() {
                 ))}
               </div>}
         </section>
+        {!!p.past_events?.length && (
+          <section>
+            <h2 className="sec">Past events</h2>
+            <div className="pp-events">
+              {p.past_events.map((e) => (
+                <Link key={e.id} to={`/e/${e.id}`} className="pp-event past">
+                  <EventCover title={e.title} poster={e.poster_path} category={e.category} />
+                  <span><strong>{e.title}</strong><small className="muted">{pastWhen(e.starts_at)}{e.attendees > 0 ? ` · ${e.attendees} went` : ""}</small></span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </Shell>
   );

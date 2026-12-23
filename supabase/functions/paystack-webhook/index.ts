@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc(testRef ? "fulfil_test_order" : "fulfil_order", { _reference: ev.data.reference, _amount_kobo: ev.data.amount, _currency: ev.data.currency });
       if (error) { console.error(error); return new Response("retry", { status: 500 }); }
       console.log("fulfil", ev.data.reference, data);
+      if (!testRef && data?.ok) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "sale", reference: ev.data.reference }) }).catch(() => {});
     }
   } catch (e) { console.error(e); }
   return new Response("ok");

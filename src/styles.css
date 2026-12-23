@@ -1336,3 +1336,7 @@ button.choice-card.on svg { color: var(--primary); }
 .ops .search-pill { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
 .ops .search-pill input { flex: 1; min-width: 0; }
 .ops .row.wrap > select { flex: 0 1 200px; }
+
+/* v19: past events on profiles */
+.pp-event.past { opacity: .78; }
+.pp-event.past:hover { opacity: 1; }

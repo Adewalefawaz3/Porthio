@@ -1,6 +1,7 @@
 // Always-on listener (while signed in): rings for incoming group calls and shows
 // notifications for new messages when you're not looking at that chat.
 import { useEffect, useRef, useState } from "react";
+import { pushActive } from "../lib/push";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase, rpc } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -74,7 +75,7 @@ export default function CallCenter() {
         stopRing.current?.();
         setRing(c);
         stopRing.current = startRingtone();
-        show(`📞 ${c.caller_name || "Someone"} is calling`, `Voice call in ${c.group_name || "your group"}. Tap to answer.`, `/g/${c.group_id}?call=1`, "call-" + c.id, { requireInteraction: true, renotify: true });
+        if (!pushActive()) show(`📞 ${c.caller_name || "Someone"} is calling`, `Voice call in ${c.group_name || "your group"}. Tap to answer.`, `/g/${c.group_id}?call=1`, "call-" + c.id, { requireInteraction: true, renotify: true });
         clearTimeout(timer);
         timer = window.setTimeout(() => { stopRing.current?.(); stopRing.current = null; setRing((r) => (r?.id === c.id ? null : r)); }, 40000);
       })
@@ -85,7 +86,7 @@ export default function CallCenter() {
         if (looking) return;
         const [who, gname] = await Promise.all([senderName(m.user_id), groupName(m.group_id)]);
         const text = m.kind === "voice" ? "🎤 Voice note" : m.kind === "poll" ? "📊 Poll" : m.kind === "file" ? ((m.file_mime || "").startsWith("image/") ? "📷 Photo" : "📎 File") : m.kind === "announcement" ? "📣 " + (m.body || "") : m.body || "";
-        if (document.hidden) show(gname, `${who}: ${text}`.slice(0, 180), `/g/${m.group_id}`, "g-" + m.group_id, { renotify: true });
+        if (document.hidden && !pushActive()) show(gname, `${who}: ${text}`.slice(0, 180), `/g/${m.group_id}`, "g-" + m.group_id, { renotify: true });
         else if (!path.current.startsWith("/g/")) { /* the chat list already shows it */ }
         else setBanner({ gid: m.group_id, title: gname, body: `${who}: ${text}` });
       })

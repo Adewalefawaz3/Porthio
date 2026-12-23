@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pushCall } from "../lib/push";
 import { setInCallGroup } from "../components/CallCenter";
 import { joinBlip, startRingback } from "../lib/ring";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -82,6 +83,7 @@ export default function Group() {
     if (starting) {
       // ring everyone else in the group
       try { callId.current = await rpc<string>("start_call", { _group: id }); } catch { callId.current = null; }
+      pushCall(id!, callId.current); // ring phones where Porthio is closed
       stopBack.current = startRingback(); setRinging(true);
       setTimeout(() => { if (stopBack.current) { stopRingback(); toast("No one has answered yet. You can stay in the call or leave."); } }, 45000);
     }

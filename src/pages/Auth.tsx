@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import QRCode from "qrcode";
 import { GOOGLE_ENABLED, googleEnabled, errText, isSharedDevice, setSharedDevice, supabase } from "../lib/supabase";
 import { rpc as rpcCall } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -278,6 +277,7 @@ function QrSignIn({ onDone }: { onDone: () => void }) {
       const { data, error } = await supabase.functions.invoke("qr-login", { body: { action: "start", device: `${browser} on ${device || "a computer"}`, place } });
       if (error || !data?.id) throw error || new Error("no code");
       setReq(data);
+      const QRCode = (await import("qrcode")).default; // loaded only when this screen opens
       setImg(await QRCode.toDataURL(`${location.origin}/link/${data.id}`, { margin: 1, width: 260, errorCorrectionLevel: "M" }));
       setState("waiting");
     } catch { setState("error"); }

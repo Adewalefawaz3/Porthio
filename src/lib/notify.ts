@@ -1,4 +1,5 @@
-// Phone/computer notifications while Porthio is open (in any tab, even in the background).
+// Phone/computer notifications. With Web Push (lib/push) they arrive even when Porthio is closed.
+import { subscribePush, unsubscribePush } from "./push";
 export type NotifyState = "on" | "off" | "blocked" | "unsupported" | "install";
 
 const KEY = "porthio.notify";
@@ -16,10 +17,13 @@ export async function enableNotify(): Promise<NotifyState> {
   if (!("Notification" in window)) return notifyState();
   const p = await Notification.requestPermission();
   try { localStorage.setItem(KEY, p === "granted" ? "1" : "0"); } catch { /* ignore */ }
-  if (p === "granted") show("Notifications are on", "You'll get alerts for new messages and calls while Porthio is open.", "/chats", "porthio-on");
+  if (p === "granted") {
+    const push = await subscribePush();
+    show("Notifications are on", push ? "You'll get alerts for messages, calls and ticket sales, even when Porthio is closed." : "You'll get alerts for new messages and calls while Porthio is open.", "/chats", "porthio-on");
+  }
   return notifyState();
 }
-export function disableNotify() { try { localStorage.setItem(KEY, "0"); } catch { /* ignore */ } }
+export function disableNotify() { try { localStorage.setItem(KEY, "0"); } catch { /* ignore */ } unsubscribePush(); }
 
 export async function show(title: string, body: string, url: string, tag?: string, opts: { renotify?: boolean; requireInteraction?: boolean } = {}) {
   if (notifyState() !== "on") return false;

@@ -317,6 +317,17 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
     try { await rpc("leave_group", { _group: g.id }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); }
   }
   const slowLabel = (s: number) => (s === 0 ? "Off" : s < 60 ? `${s} seconds` : s === 60 ? "1 minute" : "5 minutes");
+  // my notification setting for this group
+  const [muted, setMuted] = useState<string | null | undefined>(undefined);
+  const [muteSheet, setMuteSheet] = useState(false);
+  useEffect(() => { supabase.from("group_members").select("muted_until").eq("group_id", g.id).eq("user_id", ctx.me).maybeSingle().then(({ data }) => setMuted((data as any)?.muted_until ?? null)); }, [g.id, ctx.me]);
+  const mutedNow = !!muted && new Date(muted) > new Date();
+  const muteLabel = !mutedNow ? "On" : new Date(muted!).getFullYear() > 9000 ? "Muted" : "Muted until " + new Date(muted!).toLocaleString("en-NG", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  async function mute(hours: number | null) {
+    const until = hours === null ? null : hours < 0 ? "infinity" : new Date(Date.now() + hours * 3600e3).toISOString();
+    try { await rpc("set_group_mute", { _group: g.id, _until: until }); setMuted(until === "infinity" ? "9999-12-31T00:00:00Z" : until); setMuteSheet(false); toast(hours === null ? "Notifications on" : "Muted", "ok"); }
+    catch (e) { toast(errText(e), "err"); }
+  }
   const Toggle = ({ on }: { on: boolean }) => <span className={"switch" + (on ? " on" : "")} aria-hidden><i /></span>;
 
   return (
@@ -346,6 +357,18 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
           {admin ? <Toggle on={!g.joining_paused} /> : <span className="muted small">{g.joining_paused ? "Off" : "On"}</span>}
         </button>
       </div>}
+      <div className="menu">
+        <small className="menu-label">Notifications</small>
+        <button className="menu-row" onClick={() => setMuteSheet(true)}><span className="tile t-red"><Icon name="bell" size={18} /></span><span className="grow"><strong>Notifications</strong><small className="muted">{muted === undefined ? "…" : muteLabel}</small></span><Icon name="chevron" size={16} /></button>
+      </div>
+      <Sheet open={muteSheet} title="Notifications for this group" onClose={() => setMuteSheet(false)}>
+        <div className="menu">
+          {[["On", null], ["Mute for 1 hour", 1], ["Mute for 8 hours", 8], ["Mute for 1 week", 168], ["Mute until I turn it back on", -1]].map(([label, h]) => (
+            <button key={String(label)} className="menu-row" onClick={() => mute(h as number | null)}><span className="grow"><strong>{label as string}</strong></span></button>
+          ))}
+        </div>
+        <small className="muted">Muting stops alerts on your phone and computer. Messages still arrive in the chat.</small>
+      </Sheet>
       <div className="menu">
         <small className="menu-label">Chat permissions</small>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Send messages</strong><small className="muted">{g.posting === "everyone" ? "All members" : "Only admins"}</small></span>{admin && <Icon name="chevron" size={16} />}</button>

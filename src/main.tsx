@@ -28,5 +28,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 );
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").then(() => {
+    // notifications already allowed: make sure this device is subscribed for alerts when Porthio is closed
+    if ("Notification" in window && Notification.permission === "granted" && localStorage.getItem("porthio.notify") !== "0")
+      import("./lib/push").then((m) => setTimeout(() => m.subscribePush(), 4000));
+  }).catch(() => {}));
 }

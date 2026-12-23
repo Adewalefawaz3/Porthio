@@ -69,7 +69,12 @@ export async function rpc<T = any>(fn: string, args: Record<string, unknown> = {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
-    const { data, error } = await supabase.rpc(fn, args).abortSignal(ctl.signal);
+    let { data, error } = await supabase.rpc(fn, args).abortSignal(ctl.signal);
+    // sign-in token expired while the tab slept: refresh once and try again instead of failing
+    if (error && (error.code === "42501" || error.code === "PGRST301" || /JWT|permission denied for function/i.test(error.message))) {
+      const { data: s } = await supabase.auth.refreshSession();
+      if (s.session) ({ data, error } = await supabase.rpc(fn, args).abortSignal(ctl.signal));
+    }
     if (error) throw new Error(cleanError(error.message));
     return data as T;
   } catch (e: any) {

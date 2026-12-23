@@ -1,5 +1,5 @@
 // Porthio service worker: makes the app installable and opens fast on weak data.
-const CACHE = "porthio-v3";
+const CACHE = "porthio-v4";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
 });
@@ -17,6 +17,22 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/assets/")) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })));
   }
+});
+
+// Web Push from the Porthio server: show it unless that exact chat is already open on screen.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Porthio", body: e.data ? e.data.text() : "" }; }
+  const url = d.url || "/chats";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const onIt = list.some((c) => c.visibilityState === "visible" && new URL(c.url).pathname === url.split("?")[0]);
+    if (onIt && !d.call) return;
+    return self.registration.showNotification(d.title || "Porthio", {
+      body: d.body || "", tag: d.tag, renotify: !!(d.tag && (d.call || String(d.tag).startsWith("g-"))),
+      requireInteraction: !!d.call, icon: "/icon-192.png", badge: "/icon-192.png", data: { url },
+      vibrate: d.call ? [400, 200, 400, 200, 400] : [120],
+    });
+  }));
 });
 
 // Tapping a notification opens (or focuses) Porthio on the right chat.
