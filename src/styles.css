@@ -1332,3 +1332,4 @@ button.choice-card.on svg { color: var(--primary); }
 .card h3 { margin: 0; }
 .card > .btn.block + small, .card > small.center { margin-top: 2px; }
 .cal-tools { margin-top: 10px; }
+.btn:disabled, .btn.primary:disabled { opacity: .45; filter: saturate(.55); cursor: not-allowed; box-shadow: none; }
