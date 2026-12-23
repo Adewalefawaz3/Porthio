@@ -84,7 +84,7 @@ function AddItem({ open, onClose, groupId, onDone }: { open: boolean; onClose: (
           <label className="field grow"><span>Starts</span><input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label>
           <label className="field grow"><span>Ends</span><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
         </div>
-        <label className="field"><span>Venue (optional)</span><input value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={80} placeholder="e.g. LT 2" /></label>
+        <label className="field"><span>Venue <em className="opt">Optional</em></span><input value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={80} placeholder="e.g. LT 2" /></label>
         <button className="btn primary block" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
       </form>
     </Sheet>

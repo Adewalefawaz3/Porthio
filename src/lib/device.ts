@@ -32,20 +32,8 @@ function iphoneName() {
   return m[0] + " (or similar)";
 }
 
-const NAME_KEY = "porthio.deviceName";
-/** A name the person chose for this phone/computer (kept on this browser). */
-export function savedDeviceName(): string { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } }
-/** Models that look identical to a website, so we ask which one it is. Empty when we already know. */
-export function modelChoices(): string[] {
-  if (savedDeviceName()) return [];
-  if (/iPhone/.test(navigator.userAgent)) { const m = iphoneModels(); return m.length > 1 ? m : []; }
-  return [];
-}
-export async function nameThisDevice(name: string) {
-  const n = name.trim().slice(0, 60);
-  try { n ? localStorage.setItem(NAME_KEY, n) : localStorage.removeItem(NAME_KEY); } catch { /* private mode */ }
-  await rpc("set_device", { _name: n || (await deviceName()), _location: null });
-}
+// Device names are detected automatically and can't be edited, so the list can be trusted.
+try { localStorage.removeItem("porthio.deviceName"); } catch { /* private mode */ }
 
 // Samsung model codes -> marketing names, e.g. SM-A155F -> Galaxy A15, SM-S918B -> Galaxy S23 Ultra
 function samsungName(code: string) {
@@ -70,8 +58,6 @@ function prettyAndroid(model: string) {
 }
 
 export async function deviceName(): Promise<string> {
-  const chosen = savedDeviceName();
-  if (chosen) return chosen;
   const ua = navigator.userAgent;
   const uad = (navigator as any).userAgentData;
   if (/iPhone/.test(ua)) return iphoneName();

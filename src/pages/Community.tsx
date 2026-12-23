@@ -202,7 +202,7 @@ function RoomSheet({ communityId, room, onClose, onChanged }: { communityId: str
     <Sheet open={!!room} title={isNew ? "Add a room" : "Edit room"} onClose={onClose}>
       <form className="stack" onSubmit={save}>
         <label className="field"><span>Room name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Academics" required /></label>
-        <label className="field"><span>What's it for? (optional)</span><input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} placeholder="e.g. Course questions, notes and past questions" /></label>
+        <label className="field"><span>What's it for? <em className="opt">Optional</em></span><input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} placeholder="e.g. Course questions, notes and past questions" /></label>
         <div className="field"><span>Who can enter</span>
           <div className="choice-grid">
             <button type="button" className={"choice-card" + (access === "open" ? " on" : "")} onClick={() => setAccess("open")}><Icon name="users" /><strong>All members</strong><small>Any community member can join</small></button>

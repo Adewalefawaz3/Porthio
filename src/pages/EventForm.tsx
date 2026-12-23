@@ -117,7 +117,7 @@ export default function EventForm() {
           <label className="field"><span>Ends</span><input type="datetime-local" value={f.ends} onChange={set("ends")} required /></label>
           <small className="muted">Times are Nigeria time (WAT).</small>
           <label className="field"><span>Venue</span><input value={f.venue} onChange={set("venue")} maxLength={160} placeholder="e.g. Main Auditorium, Ilorin" /></label>
-          <label className="field"><span>School or city (optional)</span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="Helps people nearby find it" /></label>
+          <label className="field"><span>School or city <em className="opt">Optional</em></span><input value={f.school} onChange={set("school")} maxLength={80} placeholder="Helps people nearby find it" /></label>
           {f.venue && <a className="link small" href={mapsUrl([f.venue, f.school].filter(Boolean).join(", "))} target="_blank" rel="noreferrer">Check this place on Google Maps ↗</a>}
         </>}
 

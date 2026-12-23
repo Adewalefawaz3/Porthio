@@ -116,7 +116,7 @@ export function ReportSheet({ target, onClose }: { target: { type: "message" | "
           <label key={v} className="radio"><input type="radio" name="reason" checked={reason === v} onChange={() => setReason(v)} /> {l}</label>
         ))}
       </div>
-      <label className="field"><span>Details (optional)</span>
+      <label className="field"><span>Details <em className="opt">Optional</em></span>
         <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <button className="btn primary block" disabled={busy} onClick={send}>{busy ? "Sending..." : "Send report"}</button>
@@ -125,6 +125,9 @@ export function ReportSheet({ target, onClose }: { target: { type: "message" | "
 }
 
 const PATHS: Record<string, string> = {
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z",
+  key: "M14.5 9.5a4 4 0 1 0-3.6 3.98L5 19.4V21h3v-2h2v-2h2l1.5-1.5M15 8.5h.01",
   chat: "M4 5h16v11H8l-4 4z",
   calendar: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   ticket: "M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM13 4v16",

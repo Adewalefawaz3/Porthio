@@ -230,13 +230,13 @@ export default function Me() {
               {unameOk === false ? `@${uname} is taken. Try another one.` : unameOk ? `@${uname} is available` : `Your link: porthio.com/u/${uname || "username"}`}
             </small>
           </label>
-          <label className="field"><span>Bio <em className="muted">(optional)</em></span>
+          <label className="field"><span>Bio <em className="opt">Optional</em></span>
             <textarea value={bio} onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))} rows={3} placeholder="e.g. 300L Computer Science · Event host · Loves football" />
             <small className="muted right">{bio.length}/{BIO_MAX}</small>
           </label>
-          <label className="field"><span>School, work or community <em className="muted">(optional)</em></span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. University of Ilorin" /></label>
+          <label className="field"><span>School, work or community <em className="opt">Optional</em></span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. University of Ilorin" /></label>
           <fieldset className="field ep-links">
-            <legend>Links <em className="muted">(optional)</em></legend>
+            <legend>Links <em className="opt">Optional</em></legend>
             {LINK_KINDS.map((k) => (
               <label key={k.id} className="ep-link"><span>{k.label}</span>
                 <input value={links[k.id] || ""} onChange={(e) => setLinks({ ...links, [k.id as LinkKind]: e.target.value })} placeholder={k.placeholder} autoCapitalize="none" spellCheck={false} inputMode={k.id === "website" ? "url" : "text"} /></label>
