@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { Icon } from "./ui";
 
-// Maps: OpenStreetMap data with CARTO tiles (free, light/dark). Place search: OpenStreetMap Nominatim, Nigeria first.
+// Maps: OpenStreetMap tiles (free, with attribution; darkened with CSS in dark mode). Place search: OpenStreetMap Nominatim, Nigeria only.
 // Leaflet is loaded only when a map is on screen.
 type LatLng = { lat: number; lng: number };
 export type Place = { name: string; area: string };
@@ -12,9 +12,8 @@ function loadLeaflet() {
   if (!leafletP) leafletP = Promise.all([import("leaflet"), import("leaflet/dist/leaflet.css")]).then(([m]) => (m as any).default || m);
   return leafletP;
 }
-const dark = () => document.documentElement.dataset.theme === "dark";
-const tiles = () => `https://{s}.basemaps.cartocdn.com/rastertiles/${dark() ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`;
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
+const tiles = () => "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 const NIGERIA: LatLng = { lat: 9.08, lng: 8.68 };
 
 function pinIcon(L: typeof Leaflet) {
@@ -38,6 +37,7 @@ export function MapPicker({ query, value, onChange }: { query: string; value: La
   const L = useRef<typeof Leaflet | null>(null);
   const [results, setResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
+  const [none, setNone] = useState(false);
   const picked = useRef("");
 
   function place(p: LatLng, zoom?: number) {
@@ -56,7 +56,7 @@ export function MapPicker({ query, value, onChange }: { query: string; value: La
       L.current = Lf;
       const start = value || NIGERIA;
       map.current = Lf.map(box.current, { zoomControl: true, attributionControl: true }).setView([start.lat, start.lng], value ? 16 : 6);
-      Lf.tileLayer(tiles(), { attribution: ATTR, maxZoom: 19, subdomains: "abcd" }).addTo(map.current);
+      Lf.tileLayer(tiles(), { attribution: ATTR, maxZoom: 19 }).addTo(map.current);
       if (value) place(value, 16);
       map.current.on("click", (e: Leaflet.LeafletMouseEvent) => { place({ lat: e.latlng.lat, lng: e.latlng.lng }); onChange({ lat: e.latlng.lat, lng: e.latlng.lng }); });
     });
@@ -66,11 +66,20 @@ export function MapPicker({ query, value, onChange }: { query: string; value: La
   // suggestions for the venue being typed
   useEffect(() => {
     const q = query.trim();
+    setNone(false);
     if (q.length < 3 || q === picked.current) { setResults([]); return; }
     const t = setTimeout(async () => {
       setSearching(true);
-      try { setResults((await nominatim(`search?q=${encodeURIComponent(q)}&countrycodes=ng&limit=5&addressdetails=1`)) || []); } catch { setResults([]); }
-      setSearching(false);
+      // very specific names ("Unilorin Main Auditorium") often aren't on the map: retry with fewer words
+      let words = q.split(/\s+/), out: any[] = [];
+      try {
+        while (words.length && !out.length) {
+          out = (await nominatim(`search?q=${encodeURIComponent(words.join(" "))}&countrycodes=ng&limit=5&addressdetails=1`)) || [];
+          if (words.length <= 1) break;
+          words = words.slice(0, -1);
+        }
+      } catch { out = []; }
+      setResults(out); setNone(!out.length); setSearching(false);
     }, 700);
     return () => clearTimeout(t);
   }, [query]);
@@ -95,6 +104,7 @@ export function MapPicker({ query, value, onChange }: { query: string; value: La
   return (
     <div className="stack tight">
       {searching && <small className="muted">Searching places…</small>}
+      {none && !searching && !value && <small className="muted">No match on the map. Zoom in and tap the spot instead.</small>}
       {results.length > 0 && (
         <div className="place-results" role="listbox" aria-label="Places">
           {results.map((r) => <button type="button" key={r.place_id} onClick={() => choose(r)}><strong>{r.name || String(r.display_name).split(",")[0]}</strong><small>{String(r.display_name).split(",").slice(1, 4).join(",")}</small></button>)}
@@ -117,7 +127,7 @@ export function MapView({ at, label }: { at: LatLng; label: string }) {
     loadLeaflet().then((Lf) => {
       if (off || !box.current) return;
       m = Lf.map(box.current, { zoomControl: false, scrollWheelZoom: false, dragging: !("ontouchstart" in window) }).setView([at.lat, at.lng], 16);
-      Lf.tileLayer(tiles(), { attribution: ATTR, maxZoom: 19, subdomains: "abcd" }).addTo(m);
+      Lf.tileLayer(tiles(), { attribution: ATTR, maxZoom: 19 }).addTo(m);
       Lf.marker([at.lat, at.lng], { icon: pinIcon(Lf), title: label }).addTo(m);
     });
     return () => { off = true; m?.remove(); };

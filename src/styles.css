@@ -1317,3 +1317,5 @@ button.choice-card.on svg { color: var(--primary); }
 .ev-map { display: flex; flex-direction: column; gap: 10px; }
 .wizard-bar .btn.ghost-btn { flex: 1; }
 .review-gate { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+:root[data-theme="dark"] .map-box .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85); }
+.map-box .leaflet-control-attribution { font-size: 10px; }
