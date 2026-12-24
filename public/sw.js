@@ -1,5 +1,5 @@
 // Porthio service worker: makes the app installable and opens fast on weak data.
-const CACHE = "porthio-v5";
+const CACHE = "porthio-v6";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
 });
@@ -19,10 +19,12 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.pathname.startsWith("/assets/")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      // an old file that's gone comes back as the app page (HTML): never keep that, let the page reload itself
-      const type = res.headers.get("content-type") || "";
-      if (!res.ok || type.includes("text/html")) return new Response("", { status: 404 });
+    const bad = (r) => !r.ok || (r.headers.get("content-type") || "").includes("text/html");
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) =>
+      // the browser may hold a wrong copy (the app page saved under a file's name during a deploy): fetch it fresh
+      bad(res) ? fetch(req.url, { cache: "reload" }) : res
+    ).then((res) => {
+      if (bad(res)) return new Response("", { status: 404 }); // never keep a wrong file
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res;
     })));
   }
