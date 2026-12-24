@@ -9,10 +9,11 @@ import { linkList, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
 import { useAuth } from "../lib/auth";
 import { openDm } from "../lib/dm";
+import { Verified } from "../components/Verified";
 
 type PublicProfile = {
   id: string; display_name: string; username: string; avatar_path: string | null; bio: string | null; school: string | null;
-  links: Links; joined: string; is_me: boolean | null; shared_groups: number; hosted_count: number;
+  links: Links; joined: string; verified?: boolean; department?: string | null; level?: string | null; is_me: boolean | null; shared_groups: number; hosted_count: number;
   events: { id: string; title: string; starts_at: string; poster_path: string | null; venue: string | null; category: string | null }[];
   past_events?: { id: string; title: string; starts_at: string; poster_path: string | null; venue: string | null; category: string | null; attendees: number }[];
 };
@@ -49,11 +50,11 @@ export default function Profile() {
       <div className="page narrow stack">
         <section className="pp-head">
           <Avatar name={p.display_name} seed={p.id} path={p.avatar_path} size={96} />
-          <h1 className="pp-name">{p.display_name}</h1>
+          <h1 className="pp-name">{p.display_name} {p.verified && <Verified size={20} />}</h1>
           <span className="pc-handle">@{p.username}</span>
           {p.bio && <p className="pp-bio">{p.bio}</p>}
           <div className="pp-meta">
-            {p.school && <span><Icon name="book" size={14} /> {p.school}</span>}
+            {p.school && <span><Icon name="book" size={14} /> {p.school}{p.department ? ` · ${p.department}` : ""}{p.level ? ` · ${p.level}` : ""}</span>}
             <span><Icon name="calendar" size={14} /> {joinedLabel(p.joined)}</span>
           </div>
           {links.length > 0 && (

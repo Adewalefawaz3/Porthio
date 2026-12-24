@@ -68,7 +68,7 @@ export default function Events() {
 
   return (
     <Shell>
-      <PageHead title="Events" action={session && <Link to="/events/new" className="btn primary sm"><Icon name="plus" size={18} /> Create</Link>} />
+      <PageHead title="Events" action={session && <div className="row gap-xs"><Link to="/tickets" className="btn sm"><Icon name="ticket" size={16} /> My tickets</Link><Link to="/events/new" className="btn primary sm"><Icon name="plus" size={18} /> Create</Link></div>} />
       <div className="page">
         {session && <Tabs value={tab} onChange={setTab} items={[{ id: "discover", label: "Discover" }, { id: "saved", label: "Saved" }, { id: "mine", label: "My events" }]} />}
         {tab === "discover" && (

@@ -7,6 +7,7 @@ import { dataSaver, setDataSaver } from "../lib/datasaver";
 import { disableNotify, enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { useAuth } from "../lib/auth";
 import { errText, isSharedDevice, rpc, supabase } from "../lib/supabase";
+import { SCHOOLS } from "../lib/schools";
 import { applyTheme, getTheme, type ThemePref } from "../lib/theme";
 import { LINK_KINDS, cleanLink, linkList, type LinkKind, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
@@ -24,6 +25,7 @@ export default function Me() {
   const { session, profile, refreshProfile, signOut } = useAuth();
   const [name, setName] = useState("");
   const [school, setSchool] = useState("");
+  const [dept, setDept] = useState("");
   const [uname, setUname] = useState("");
   const [bio, setBio] = useState("");
   const [links, setLinks] = useState<Links>({});
@@ -33,7 +35,7 @@ export default function Me() {
   const photoRef = useRef<HTMLInputElement>(null);
 
   function resetForm() {
-    setName(profile?.display_name || ""); setSchool(profile?.school || ""); setUname(profile?.username || "");
+    setName(profile?.display_name || ""); setSchool(profile?.school || ""); setDept(profile?.department || ""); setUname(profile?.username || "");
     setBio(profile?.bio || ""); setLinks((profile?.links as Links) || {});
   }
   useEffect(resetForm, [profile]);
@@ -86,7 +88,7 @@ export default function Me() {
     setBusy(true);
     try {
       if (u !== profile?.username) await rpc("set_username", { _u: u });
-      const { error } = await supabase.from("profiles").update({ display_name: name.trim() || u, school: school.trim() || null, bio: bio.trim() || null, links: clean }).eq("id", session!.user.id);
+      const { error } = await supabase.from("profiles").update({ display_name: name.trim() || u, school: school.trim() || null, department: dept.trim() || null, bio: bio.trim() || null, links: clean }).eq("id", session!.user.id);
       if (error) throw error;
       await refreshProfile(); toast("Profile saved", "ok"); closeSheet();
     } catch (err) { toast(errText(err), "err"); }
@@ -158,7 +160,7 @@ export default function Me() {
           {profile?.bio ? <p className="pc-bio">{profile.bio}</p> : <button className="pc-add" onClick={() => setSheet("profile")}><Icon name="plus" size={14} /> Add a short bio so people know who you are</button>}
           {(profile?.school || shown.length > 0) && (
             <div className="pp-links left">
-              {profile?.school && <span className="chip"><Icon name="book" size={14} /> {profile.school}</span>}
+              {profile?.school && <span className="chip"><Icon name="book" size={14} /> {profile.school}{profile.department ? " · " + profile.department : ""}</span>}
               {shown.map((l) => <a key={l.id} className="chip" href={l.href} target="_blank" rel="noopener noreferrer"><Icon name={l.id === "website" ? "globe" : "link"} size={14} /> {l.id === "website" ? l.value.replace(/\/.*$/, "") : l.label}</a>)}
             </div>
           )}
@@ -237,7 +239,8 @@ export default function Me() {
             <textarea value={bio} onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))} rows={3} placeholder="e.g. 300L Computer Science · Event host · Loves football" />
             <small className="muted right">{bio.length}/{BIO_MAX}</small>
           </label>
-          <label className="field"><span>School, work or community <em className="opt-pill">Optional</em></span><input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={80} placeholder="e.g. University of Ilorin" /></label>
+          <label className="field"><span>School, work or community <em className="opt-pill">Optional</em></span><input list="me-schools" value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} placeholder="e.g. University of Ilorin" /><datalist id="me-schools">{SCHOOLS.map((x) => <option key={x} value={x} />)}</datalist></label>
+          <label className="field"><span>Department <em className="opt-pill">Optional</em></span><input value={dept} onChange={(e) => setDept(e.target.value)} maxLength={80} placeholder="e.g. Computer Science" /></label>
           <fieldset className="field ep-links">
             <legend>Links <em className="opt-pill">Optional</em></legend>
             {LINK_KINDS.map((k) => (

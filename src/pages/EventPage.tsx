@@ -5,8 +5,10 @@ import { Shell, PageHead } from "../components/Shell";
 import EventCover from "../components/EventCover";
 import { Avatar, Icon, ReportSheet, Sheet, Spinner, toast } from "../components/ui";
 import { errText, posterUrl, rpc, supabase } from "../lib/supabase";
+import { Verified, videoUrl } from "../components/Verified";
+import { shareStatus } from "../lib/statusCard";
 import { useAuth } from "../lib/auth";
-import { naira, shareOrCopy } from "../lib/util";
+import { dateTime, naira, shareOrCopy } from "../lib/util";
 import { getRef, withRef } from "../lib/ref";
 import { MapView } from "../components/EventMap";
 
@@ -84,6 +86,21 @@ export default function EventPage() {
   const ticketsRef = useRef<HTMLDivElement>(null);
   const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
   useEffect(() => { load(); }, [load]);
+  // my place in the waitlist for sold-out tickets
+  const [wl, setWl] = useState<Record<string, { status: string; hold_until: string | null; position: number }>>({});
+  const loadWl = useCallback(() => { if (session) rpc<any>("my_waitlist", { _event: id }).then((r) => setWl(r || {})).catch(() => {}); }, [id, session]);
+  useEffect(() => { loadWl(); }, [loadWl]);
+  async function waitlist(t: any, on: boolean) {
+    if (!session) return nav(`/auth?next=/e/${id}`);
+    setBusy(t.id);
+    try {
+      const r = await rpc<{ on: boolean; position?: number }>("join_waitlist", { _type: t.id, _on: on });
+      toast(r.on ? `You're number ${r.position} in line. We'll alert you the moment a ticket frees up.` : "You left the waitlist", "ok");
+      if (r.on) { const { subscribePush } = await import("../lib/push"); subscribePush(); }
+      loadWl(); load();
+    } catch (err) { toast(errText(err), "err"); }
+    setBusy(null);
+  }
 
   if (d === undefined) return <Shell><Spinner /></Shell>;
   if (!d) return <Shell><div className="page narrow center"><h2>Event not found</h2><p className="muted">It may be private or no longer available.</p><Link className="btn" to="/events">Browse events</Link></div></Shell>;
@@ -147,6 +164,7 @@ export default function EventPage() {
           <DateRail iso={e.starts_at} />
           <div className="ev-poster"><EventCover title={e.title} poster={e.poster_path} category={e.category} big /></div>
         </div>
+        {e.video_path && <video className="ev-video" src={videoUrl(e.video_path)!} controls playsInline preload="metadata" muted loop aria-label="Event preview video" />}
 
         {e.status === "cancelled" && <div className="notice err">This event was cancelled.</div>}
         {e.status === "draft" && <div className="notice">Draft: only you and your team can see this page. Send it for review from Manage.</div>}
@@ -159,6 +177,13 @@ export default function EventPage() {
           <div className="ev-actions">
             <button className={d.saved ? "on" : ""} onClick={toggleSave}><Icon name="heart" size={18} /> {d.saved ? "Saved" : "Save"}</button>
             <button onClick={async () => { if ((await shareOrCopy(e.title, shareUrl)) === "copied") toast(profile?.promo_code ? "Your promoter link is copied" : "Link copied"); }}><Icon name="share" size={18} /> Share</button>
+            <button onClick={async () => {
+              toast("Making your Status picture…");
+              const r = await shareStatus(e, from === null ? "" : from === 0 ? "Free entry" : "From " + naira(from), shareUrl).catch(() => "error");
+              if (r === "downloaded") toast("Picture saved. Post it on your WhatsApp Status; the link is copied for the caption.", "ok");
+              if (r === "error") toast("Couldn't make the picture. Try Share instead.", "err");
+            }}><Icon name="image" size={18} /> Status</button>
+            <a href={`https://wa.me/?text=${encodeURIComponent(`${e.title} · ${dateTime(e.starts_at)}\n${shareUrl}`)}`} target="_blank" rel="noreferrer"><Icon name="chat" size={18} /> WhatsApp</a>
             {session && !d.is_manager && <button onClick={() => setReport({ type: "event", id })}><Icon name="flag" size={18} /> Report</button>}
           </div>
         </div>
@@ -188,14 +213,19 @@ export default function EventPage() {
               <div className="tix" key={t.id}>
                 <div className="tix-main">
                   <strong>{t.name}</strong>
-                  <small className="muted">{t.remaining > 0 ? `${t.remaining} remaining` : "Sold out"}</small>
+                  <small className="muted">{wl[t.id]?.status === "offered" && wl[t.id].hold_until ? `Held for you until ${new Date(wl[t.id].hold_until!).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" })}`
+                    : t.remaining > 0 ? `${t.remaining} remaining` : wl[t.id]?.status === "waiting" ? `Sold out · you're #${wl[t.id].position} in line` : t.waiting ? `Sold out · ${t.waiting} waiting` : "Sold out"}</small>
                 </div>
                 <div className="tix-cut" />
                 <div className="tix-side">
                   <b>{naira(t.price_kobo)}</b>
-                  <button className="btn primary sm" disabled={!!busy || !open(t)} onClick={() => get(t)}>
-                    {busy === t.id ? "..." : t.remaining <= 0 ? "Sold out" : t.price_kobo === 0 ? "Get" : "Buy"}
-                  </button>
+                  {t.remaining <= 0 && !ended && e.status === "published"
+                    ? wl[t.id]?.status === "waiting"
+                      ? <button className="btn sm" disabled={!!busy} onClick={() => waitlist(t, false)}>{busy === t.id ? "..." : "Leave line"}</button>
+                      : <button className="btn sm" disabled={!!busy} onClick={() => waitlist(t, true)}>{busy === t.id ? "..." : "Join waitlist"}</button>
+                    : <button className="btn primary sm" disabled={!!busy || !open(t)} onClick={() => get(t)}>
+                        {busy === t.id ? "..." : t.remaining <= 0 ? "Sold out" : t.price_kobo === 0 ? "Get" : "Buy"}
+                      </button>}
                 </div>
               </div>
             ))}
@@ -205,7 +235,7 @@ export default function EventPage() {
         <section>
           <h2 className="sec">Organised by</h2>
           {d.organizer_username
-            ? <Link to={`/u/${d.organizer_username}`} className="card row gap org-card"><Avatar name={d.organizer_name} seed={e.organizer_id} path={d.organizer_avatar} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">@{d.organizer_username} · View profile</small></span><Icon name="chevron" size={16} /></Link>
+            ? <Link to={`/u/${d.organizer_username}`} className="card row gap org-card"><Avatar name={d.organizer_name} seed={e.organizer_id} path={d.organizer_avatar} size={44} /><span className="grow"><strong>{d.organizer_name} {d.organizer_verified && <Verified />}</strong><small className="muted">@{d.organizer_username}{d.organizer_hosted ? ` · ${d.organizer_hosted} ${d.organizer_hosted === 1 ? "event" : "events"} hosted` : ""} · View profile</small></span><Icon name="chevron" size={16} /></Link>
             : <div className="card row gap"><Avatar name={d.organizer_name} seed={e.organizer_id} size={44} /><span className="grow"><strong>{d.organizer_name}</strong><small className="muted">Organiser on Porthio</small></span></div>}
         </section>
       </article>

@@ -7,7 +7,7 @@ import { errText } from "../lib/supabase";
 import { arpc, ops } from "../lib/adminClient";
 import { ago, dateTime } from "../lib/util";
 
-type R = { id: string; target_type: "message" | "group" | "event"; target_id: string; reason: string; note: string | null; snapshot: any; status: string; reporter: string; created_at: string };
+type R = { id: string; target_type: "message" | "group" | "event" | "resource" | "idea"; target_id: string; reason: string; note: string | null; snapshot: any; status: string; reporter: string; created_at: string };
 
 /** Porthio Ops: the owner console. It lives at a secret address, is not linked anywhere,
  * and has its own sign-in (separate from the app). Only platform admins get in; the database
@@ -122,7 +122,7 @@ function Users() {
       {!rows && !error && <Spinner />}
       {rows && (
         <div className="ops-table-wrap"><table className="ops-table">
-          <thead><tr><th>User</th><th>Joined</th><th>Last seen</th><th>Location</th><th>Groups</th><th>Tickets</th></tr></thead>
+          <thead><tr><th>User</th><th>Joined</th><th>Last seen</th><th>Location</th><th>Groups</th><th>Tickets</th><th>Verified</th></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
               <td><b>{u.display_name}</b>{u.is_admin && <span className="pill accent ops-tag">admin</span>}<small className="muted block">{u.username ? "@" + u.username : ""}{u.school ? " · " + u.school : ""}</small></td>
@@ -131,6 +131,12 @@ function Users() {
               <td>{u.location || "—"}</td>
               <td>{u.groups}</td>
               <td>{u.tickets}</td>
+              <td><button className={"btn sm" + ((u as any).verified ? " primary" : "")} onClick={async () => {
+                const next = !(u as any).verified;
+                if (!confirm(next ? `Give ${u.display_name} the verified tick? Only do this after checking who they are.` : `Remove ${u.display_name}'s verified tick?`)) return;
+                try { await arpc("admin_set_verified", { _user: u.id, _verified: next }); setRows((rs) => rs?.map((x) => x.id === u.id ? { ...x, verified: next } as U : x) || rs); toast(next ? "Verified" : "Tick removed", "ok"); }
+                catch (e) { toast(errText(e), "err"); }
+              }}>{(u as any).verified ? "✓ Verified" : "Verify"}</button></td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -401,12 +407,19 @@ function Reports() {
                 {r.target_type === "message" && <><small className="muted">{s(r).sender} in {s(r).group}</small><p>{s(r).body || s(r).file_name || "(no text)"}</p></>}
                 {r.target_type === "group" && <><strong>{s(r).name}</strong><small className="muted block">{s(r).members} members</small></>}
                 {r.target_type === "event" && <><strong>{s(r).title}</strong> <Link className="link" to={`/e/${r.target_id}`}>Open</Link></>}
+                {r.target_type === "resource" && <><strong>{s(r).title}</strong><small className="muted block">{[s(r).course, s(r).school, "by " + s(r).uploader].filter(Boolean).join(" · ")}</small>{s(r).url && <a className="link" href={s(r).url} target="_blank" rel="noreferrer noopener nofollow">Open link</a>}</>}
+                {r.target_type === "idea" && <><strong>{s(r).title}</strong><small className="muted block">by {s(r).author}</small>{s(r).body && <p>{s(r).body}</p>}</>}
               </div>
               {r.status === "open" && (
                 <div className="row gap wrap">
                   {r.target_type === "message" && <button className="btn sm danger" onClick={() => act(r, "resolved", "delete_message")}>Delete message</button>}
                   {(r.target_type === "group" || r.target_type === "message") && <button className="btn sm danger" onClick={() => act(r, "resolved", "remove_group")}>Remove group</button>}
                   {r.target_type === "event" && <button className="btn sm danger" onClick={() => act(r, "resolved", "cancel_event")}>Cancel event</button>}
+                  {(r.target_type === "resource" || r.target_type === "idea") && <button className="btn sm danger" onClick={async () => {
+                    if (!confirm(`Hide this ${r.target_type} from everyone?`)) return;
+                    try { await arpc("admin_hide_content", { _type: r.target_type, _id: r.target_id, _hidden: true }); await arpc("resolve_report", { _id: r.id, _status: "resolved", _action: "none" }); toast("Hidden", "ok"); load(); }
+                    catch (e) { toast(errText(e), "err"); }
+                  }}>Hide it</button>}
                   <button className="btn sm" onClick={() => act(r, "resolved")}>Resolved</button>
                   <button className="btn sm ghost" onClick={() => act(r, "dismissed")}>Dismiss</button>
                 </div>

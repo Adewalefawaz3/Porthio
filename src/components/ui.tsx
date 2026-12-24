@@ -94,7 +94,7 @@ export function Toaster() {
 const REASONS = [
   ["spam", "Spam"], ["scam", "Scam or fraud"], ["harassment", "Harassment or bullying"], ["inappropriate", "Inappropriate content"], ["other", "Something else"],
 ] as const;
-export function ReportSheet({ target, onClose }: { target: { type: "message" | "group" | "event"; id: string } | null; onClose: () => void }) {
+export function ReportSheet({ target, onClose }: { target: { type: "message" | "group" | "event" | "resource" | "idea"; id: string } | null; onClose: () => void }) {
   const [reason, setReason] = useState("spam");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

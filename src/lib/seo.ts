@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-const DEFAULT_TITLE = "Porthio · Group chats, communities and event tickets";
-const DEFAULT_DESC = "Porthio is where Nigerian students and communities chat, plan and party: group chats, communities and event tickets with a QR pass. Works in any browser, no phone number needed.";
+const DEFAULT_TITLE = "Porthio · Your campus in one tab: chats, past questions and events";
+const DEFAULT_DESC = "Porthio is your campus in one tab: class and hostel group chats, past questions and notes from your department, campus ideas and event tickets. Works in any browser, no phone number needed.";
 
 /** Sets the browser/search title (and description) for a screen. */
 export function usePageMeta(title?: string | null, description?: string | null) {

@@ -3,6 +3,9 @@
 //   { action: "message", message_id }        -> the sender's app asks to alert the rest of the group
 //   { action: "call", group_id, call_id }    -> ring the group's phones
 //   { action: "sale", reference } (server)   -> tell an organiser they sold a ticket (service role only)
+//   { action: "transfer", ticket_id }        -> tell a friend you just sent them a ticket
+//   { action: "drain" }                       -> scheduler (every 10 min): event reminders + waitlist offers.
+//                                                Safe for anyone to call: it only sends what is due, once.
 // Standard Web Push (RFC 8291 aes128gcm + VAPID), built on WebCrypto. The signing key lives in the
 // push_config table, which only this function (service role) can read.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -91,6 +94,23 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === "key") return json({ key: (await getVapid()).pub });
 
+    if (body.action === "drain") {
+      const lagos = (iso: string) => new Date(iso).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", hour: "numeric", minute: "2-digit" });
+      const { data: offers } = await admin.rpc("process_waitlists");
+      let n = 0;
+      for (const o of (offers || []) as any[]) {
+        n += await sendTo([o.user_id], { title: "🎟️ A ticket is free for you", body: `${o.ticket_name} for ${o.title}. It's held for you for 30 minutes. Tap to get it.`, url: `/e/${o.event_id}`, tag: "wl-" + o.event_id }, "high", 1800);
+      }
+      const { data: rem } = await admin.rpc("due_reminders");
+      let m = 0;
+      for (const r of (rem || []) as any[]) {
+        m += await sendTo([r.user_id], r.kind === "hour"
+          ? { title: `⏰ ${r.title} starts soon`, body: `${lagos(r.starts_at)}${r.venue ? " · " + r.venue : ""}. Have your ticket ready at the gate.`, url: "/tickets", tag: "rem-" + r.event_id }
+          : { title: `📅 ${r.title} is tomorrow`, body: `${lagos(r.starts_at)}${r.venue ? " · " + r.venue : ""}. Your ticket is in Porthio.`, url: "/tickets", tag: "rem-" + r.event_id }, "normal", 7200);
+      }
+      return json({ offers: (offers || []).length, reminders: (rem || []).length, sent: n + m });
+    }
+
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     if (body.action === "sale") {
       if (token !== Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return json({ error: "Not allowed" }, 403);
@@ -112,7 +132,27 @@ Deno.serve(async (req) => {
       const { data: g } = await admin.from("groups").select("name, is_direct").eq("id", m.group_id).maybeSingle();
       const text = m.kind === "voice" ? "🎤 Voice note" : m.kind === "poll" ? "📊 Poll" : m.kind === "file" ? ((m.file_mime || "").startsWith("image/") ? "📷 Photo" : "📎 File") : m.kind === "announcement" ? "📣 " + (m.body || "") : m.body || "";
       const dm = !!g?.is_direct;
-      const sent = await sendTo(await recipients(m.group_id, user.id), { title: dm ? who : g?.name || "Porthio", body: (dm ? text : `${who}: ${text}`).slice(0, 180), url: `/g/${m.group_id}`, tag: "g-" + m.group_id });
+      // @mentions reach the person even when they muted the group
+      const handles = [...new Set([...(m.body || "").matchAll(/@([a-z0-9._]{3,30})/gi)].map((x) => x[1].toLowerCase()))].slice(0, 20);
+      let mentioned: string[] = [];
+      if (!dm && handles.length) {
+        const { data: ps } = await admin.from("profiles").select("id").in("username", handles);
+        const ids = (ps || []).map((p) => p.id as string).filter((id) => id !== user.id);
+        if (ids.length) {
+          const { data: mem } = await admin.from("group_members").select("user_id").eq("group_id", m.group_id).in("user_id", ids);
+          mentioned = (mem || []).map((x) => x.user_id as string);
+        }
+      }
+      const rest = (await recipients(m.group_id, user.id)).filter((id) => !mentioned.includes(id));
+      const sent = await sendTo(rest, { title: dm ? who : g?.name || "Porthio", body: (dm ? text : `${who}: ${text}`).slice(0, 180), url: `/g/${m.group_id}`, tag: "g-" + m.group_id })
+        + await sendTo(mentioned, { title: `${who} mentioned you`, body: `in ${g?.name || "a group"}: ${text}`.slice(0, 180), url: `/g/${m.group_id}`, tag: "mention-" + m.id });
+      return json({ sent });
+    }
+    if (body.action === "transfer") {
+      const { data: tr } = await admin.from("ticket_transfers").select("to_user, created_at, tickets(event_id, events(title))").eq("ticket_id", body.ticket_id).eq("from_user", user.id).order("id", { ascending: false }).limit(1).maybeSingle();
+      if (!tr || Date.now() - new Date(tr.created_at).getTime() > 5 * 60e3) return json({ sent: 0 });
+      const t = (tr as any).tickets;
+      const sent = await sendTo([tr.to_user as string], { title: `🎟️ ${who} sent you a ticket`, body: `${t?.events?.title || "An event"}. It's in your tickets now.`, url: "/tickets", tag: "tx-" + body.ticket_id });
       return json({ sent });
     }
     if (body.action === "call") {

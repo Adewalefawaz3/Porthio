@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { Shell, PageHead } from "../components/Shell";
-import { Empty, ErrorBox, Icon, Spinner } from "../components/ui";
+import { Empty, ErrorBox, Icon, Sheet, Spinner, toast } from "../components/ui";
 import { mapsUrl } from "./EventPage";
-import { errText, rpc } from "../lib/supabase";
+import { errText, rpc, supabase } from "../lib/supabase";
 import { dateTime, naira } from "../lib/util";
 import { usePageMeta } from "../lib/seo";
 
@@ -44,6 +44,8 @@ export function TicketView() {
   const { id = "" } = useParams();
   const [t, setT] = useState<Tk | null | undefined>(undefined);
   const [qr, setQr] = useState("");
+  const [send, setSend] = useState(false);
+  const nav = useNavigate();
   useEffect(() => { rpc<Tk[]>("my_tickets").then((r) => setT(r.find((x) => x.id === id) || null)).catch(() => setT(null)); }, [id]);
   useEffect(() => { if (t) QRCode.toDataURL("GST:" + t.qr_token, { margin: 1, width: 320, errorCorrectionLevel: "M" }).then(setQr); }, [t]);
   if (t === undefined) return <Shell hideNav><Spinner /></Shell>;
@@ -71,7 +73,38 @@ export function TicketView() {
           <p className="muted small">{t.checked_in_at ? `Checked in at ${dateTime(t.checked_in_at)}` : "Show this at the gate. Turn your brightness up."}</p>
           <Link to={`/e/${t.event_id}`} className="link">Event details</Link>
         </div>
+        {t.status === "valid" && !t.checked_in_at && t.event_status === "published" && new Date(t.ends_at) > new Date() && (
+          <button className="btn block" style={{ marginTop: 16 }} onClick={() => setSend(true)}><Icon name="send" size={16} /> Send to a friend</button>
+        )}
       </div>
+      <SendTicket open={send} onClose={() => setSend(false)} ticket={t} onSent={() => nav("/tickets", { replace: true })} />
     </Shell>
+  );
+}
+
+/** Give a ticket to a friend by @username. Their copy gets a new QR, so a screenshot of yours stops working. */
+function SendTicket({ open, onClose, ticket, onSent }: { open: boolean; onClose: () => void; ticket: Tk; onSent: () => void }) {
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    if (!confirm(`Send your ${ticket.type_name} ticket to @${to.replace(/^@/, "")}? You can't undo this.`)) return;
+    setBusy(true);
+    try {
+      const r = await rpc<{ to_name: string }>("transfer_ticket", { _ticket: ticket.id, _to: to });
+      supabase.functions.invoke("push", { body: { action: "transfer", ticket_id: ticket.id } }).catch(() => {});
+      toast(`Sent to ${r.to_name}. It's in their tickets now.`, "ok");
+      onSent();
+    } catch (err) { toast(errText(err), "err"); }
+    setBusy(false);
+  }
+  return (
+    <Sheet open={open} title="Send ticket to a friend" onClose={onClose}>
+      <form className="stack" onSubmit={go}>
+        <label className="field"><span>Their Porthio @username</span><input value={to} onChange={(e) => setTo(e.target.value)} placeholder="@username" autoCapitalize="none" autoCorrect="off" required /></label>
+        <p className="muted small">The ticket moves to their account with a new QR code, so your old QR and any screenshot of it stop working. They're also added to the event chat.</p>
+        <button className="btn primary block" disabled={busy || to.replace(/^@/, "").length < 3}>{busy ? "Sending…" : "Send ticket"}</button>
+      </form>
+    </Sheet>
   );
 }

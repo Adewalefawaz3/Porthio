@@ -1,0 +1,6 @@
+-- (Applied live 2026-12-24.) public_profile now returns department, level and verified, and
+-- "groups in common" ignores private chats. admin_users returns verified, for the Verify button.
+-- See the live definitions in the database; the bodies match 20261223g plus these fields:
+--   'department', p.department, 'level', p.level, 'verified', p.verified
+--   ... join groups g on g.id = a.group_id and g.deleted_at is null and not g.is_direct
+--   admin_users: returns table(..., verified boolean) with p.verified as the last column

@@ -24,6 +24,15 @@ export default function EventForm() {
   useEffect(() => { if (session) supabase.from("organizer_payouts").select("user_id").eq("user_id", session.user.id).maybeSingle().then(({ data }) => setHasPayout(!!data)); }, [session]);
   const [types, setTypes] = useState<TT[]>([{ name: "Free entry", price: "0", quantity: "100" }]);
   const [poster, setPoster] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoPath, setVideoPath] = useState<string | null>(null);
+  async function pickVideo(file: File | null) {
+    if (!file) return setVideo(null);
+    if (file.size > 25 * 1024 * 1024) return toast("The video must be under 25 MB. Trim it or lower the quality.", "err");
+    const secs = await new Promise<number>((res) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => { res(v.duration); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0); v.src = URL.createObjectURL(file); });
+    if (secs > 31) return toast(`That video is ${Math.round(secs)} seconds. Keep previews to 30 seconds or less.`, "err");
+    setVideo(file);
+  }
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -33,6 +42,7 @@ export default function EventForm() {
       const { data: e } = await supabase.from("events").select("*").eq("id", id).maybeSingle();
       if (!e) { toast("Event not found", "err"); return nav("/events"); }
       setF({ title: e.title, description: e.description || "", venue: e.venue || "", school: e.school || "", starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at), visibility: e.visibility, poster_path: e.poster_path, category: e.category || "", lat: e.lat ?? null, lng: e.lng ?? null });
+      setVideoPath(e.video_path || null);
       setLoading(false);
     })();
   }, [id, nav]);
@@ -67,6 +77,15 @@ export default function EventForm() {
         const { error: up } = await supabase.storage.from("event-posters").upload(path, blob, { contentType: type, upsert: false, cacheControl: "31536000" });
         if (up) toast("Event saved, but the poster failed: " + up.message, "err");
         else await supabase.from("events").update({ poster_path: path }).eq("id", eventId);
+      }
+      if (video && eventId) {
+        const ext = video.type === "video/webm" ? "webm" : video.type === "video/quicktime" ? "mov" : "mp4";
+        const path = `${eventId}/preview-${Date.now()}.${ext}`;
+        const { error: up } = await supabase.storage.from("event-videos").upload(path, video, { contentType: video.type || "video/mp4", upsert: false, cacheControl: "31536000" });
+        if (up) toast("Event saved, but the video failed: " + up.message, "err");
+        else await supabase.from("events").update({ video_path: path }).eq("id", eventId);
+      } else if (editing && videoPath === null && eventId) {
+        await supabase.from("events").update({ video_path: null }).eq("id", eventId);
       }
       if (submit && !editing) {
         const paid = types.some((t) => Number(t.price || 0) > 0);
@@ -113,6 +132,14 @@ export default function EventForm() {
             {img ? <img src={img} alt="Poster preview" /> : <span className="pp-empty"><span className="tile t-orange"><Icon name="plus" /></span><strong>Add a poster</strong><small className="muted">JPG or PNG, under 3 MB. Portrait looks best.</small></span>}
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setPoster(e.target.files?.[0] || null)} />
           </label>
+          <div className="field"><span>Short video preview <em className="opt-pill">Optional</em></span>
+            <label className="btn block video-pick">
+              <Icon name="play" size={16} /> {video ? `${video.name} · ${(video.size / 1048576).toFixed(1)} MB` : videoPath ? "Replace the preview video" : "Add a video (up to 30 seconds)"}
+              <input type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => pickVideo(e.target.files?.[0] || null)} />
+            </label>
+            {(video || videoPath) && <button type="button" className="link small" onClick={() => { setVideo(null); setVideoPath(null); }}>Remove video</button>}
+            <small className="muted">It plays in the swipe feed and on your event page. Up to 25 MB; a vertical phone video looks best.</small>
+          </div>
           <label className="field"><span>Event name</span><input value={f.title} onChange={set("title")} maxLength={120} placeholder="e.g. Freshers' Night 2027" required autoFocus /></label>
           <label className="field"><span>Description</span><textarea rows={5} value={f.description} onChange={set("description")} maxLength={4000} placeholder="What should people expect? Dress code, lineup, what to bring..." /></label>
           <div className="field"><span>Category</span>

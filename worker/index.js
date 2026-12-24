@@ -15,6 +15,15 @@ async function signedInUser(request, env) {
 }
 
 export default {
+  // Every 10 minutes: event reminders and waitlist alerts (the push function does the work).
+  async scheduled(_event, env, ctx) {
+    if (!env.SUPABASE_URL) return;
+    ctx.waitUntil(fetch(`${env.SUPABASE_URL}/functions/v1/push`, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: env.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ action: "drain" }),
+    }).catch(() => {}));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/where") {

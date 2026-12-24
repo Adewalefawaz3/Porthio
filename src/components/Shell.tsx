@@ -6,9 +6,9 @@ import { useAuth } from "../lib/auth";
 
 const NAV = [
   { to: "/chats", label: "Chats", icon: "chat" },
+  { to: "/campus", label: "Campus", icon: "book" },
   { to: "/explore", label: "Explore", icon: "compass" },
   { to: "/events", label: "Events", icon: "calendar" },
-  { to: "/tickets", label: "Tickets", icon: "ticket" },
   { to: "/me", label: "Profile", icon: "user" },
 ];
 

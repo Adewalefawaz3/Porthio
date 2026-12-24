@@ -42,6 +42,23 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
   const [pollOpen, setPollOpen] = useState(false);
   const pollKit = usePolls(gid);
   const seenAnn = useRef(new Set<number>());
+  // @usernames of members, for mention suggestions
+  const [handles, setHandles] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    const ids = [...members.keys()];
+    if (!ids.length) return;
+    supabase.from("profiles").select("id, username").in("id", ids.slice(0, 500)).then(({ data }) => setHandles(new Map((data || []).filter((p: any) => p.username).map((p: any) => [p.id, p.username]))));
+  }, [members]);
+  const people = useMemo(() => [...members.values()].filter((m) => m.user_id !== me && handles.get(m.user_id)).map((m) => ({ id: m.user_id, name: m.display_name, username: handles.get(m.user_id)!, avatar: m.avatar_path || null })), [members, handles, me]);
+  // "Seen by" in small groups and private chats
+  const [seen, setSeen] = useState<Map<string, number>>(new Map());
+  const small = members.size > 1 && members.size <= 30;
+  useEffect(() => {
+    if (!small) return;
+    const get = () => { if (!document.hidden) rpc<{ user_id: string; last_read_id: number }[]>("group_reads", { _group: gid }).then((r) => setSeen(new Map(r.map((x) => [x.user_id, Number(x.last_read_id)])))).catch(() => {}); };
+    get(); const t = setInterval(get, 20000);
+    return () => clearInterval(t);
+  }, [gid, small]);
 
   const canPost = group.posting === "everyone" || isAdmin;
   const add = useCallback((items: Msg[]) => {
@@ -99,6 +116,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
   useEffect(() => {
     if (!newest || document.hidden) return;
     const t = setTimeout(() => { rpc("mark_read", { _group: gid, _last_id: newest }).catch(() => {}); }, 600);
+    if (small) setTimeout(() => rpc<{ user_id: string; last_read_id: number }[]>("group_reads", { _group: gid }).then((r) => setSeen(new Map(r.map((x) => [x.user_id, Number(x.last_read_id)])))).catch(() => {}), 1200);
     const ann = msgs.filter((m) => m.kind === "announcement" && m.user_id !== me && !m.deleted_at && !seenAnn.current.has(m.id)).map((m) => m.id);
     if (ann.length) { ann.forEach((i) => seenAnn.current.add(i)); rpc("mark_announcements_read", { _ids: ann }).catch(() => ann.forEach((i) => seenAnn.current.delete(i))); }
     return () => clearTimeout(t);
@@ -229,6 +247,16 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     } catch (e) { toast(errText(e), "err"); }
   }
 
+  const myLast = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].user_id === me && !msgs[i].deleted_at) return msgs[i].id; return 0; }, [msgs, me]);
+  const seenLine = useMemo(() => {
+    if (!myLast || !seen.size) return "";
+    const who = [...seen.entries()].filter(([u, r]) => u !== me && r >= myLast).map(([u]) => u);
+    if (!who.length) return "";
+    if (group.is_direct) return "Seen";
+    if (who.length >= members.size - 1) return "Seen by everyone";
+    const names = who.map((u) => (members.get(u)?.display_name || "Someone").split(" ")[0]);
+    return "Seen by " + (names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", "));
+  }, [seen, myLast, me, members, group.is_direct]);
   const pinned = useMemo(() => msgs.filter((m) => m.pinned_at && !m.deleted_at).sort((a, b) => (b.pinned_at! > a.pinned_at! ? 1 : -1))[0], [msgs]);
   const name = (u: string) => members.get(u)?.display_name || "Member";
   const byId = useMemo(() => { const map = new Map<number, Msg>(Object.entries(extra).map(([k, v]) => [Number(k), v])); msgs.forEach((m) => map.set(m.id, m)); return map; }, [msgs, extra]);
@@ -279,6 +307,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
                     {isAdmin && m.kind === "announcement" && !m.deleted_at && <span>Seen by {reads[m.id] ?? 0} of {Math.max(members.size - 1, 0)} · </span>}
                     {timeOnly(m.created_at)}
                     {mine && <Icon name="check" size={13} />}
+                    {mine && small && m.id === myLast && seenLine && <span className="seen-by"> · {seenLine}</span>}
                   </div>
                   {!m.deleted_at && <ReactionChips r={reacts[m.id]} me={me} name={name} onTap={(e) => react(m, e)} />}
                 </div>
@@ -326,7 +355,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
       )}
 
       {canPost ? (
-        <Composer text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={setAnnounce}
+        <Composer people={group.is_direct ? [] : people} text={text} setText={setText} onSend={sendText} announce={announce} setAnnounce={setAnnounce}
           reply={replyTo ? { who: replyTo.user_id === me ? "You" : name(replyTo.user_id), color: avatarColor(replyTo.user_id), text: preview(replyTo) } : null}
           onCancelReply={() => setReplyTo(null)}
           onAttach={() => setAttach(true)}
@@ -438,7 +467,9 @@ function Body({ m }: { m: Msg }) {
 
 function linkify(t: string) {
   return t.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
-    /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()}>{part}</a> : part);
+    /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()}>{part}</a>
+      : part.split(/(@[a-z0-9._]{3,30})/gi).map((bit, j) => /^@[a-z0-9._]{3,30}$/i.test(bit)
+        ? <a key={i + "-" + j} className="mention" href={`/u/${bit.slice(1).toLowerCase()}`} onClick={(e) => e.stopPropagation()}>{bit}</a> : bit));
 }
 
 export function FileChip({ m }: { m: Pick<Msg, "file_path" | "file_name" | "file_mime" | "file_size"> }) {
@@ -553,12 +584,23 @@ function Voice({ path, ms }: { path: string; ms: number }) {
   );
 }
 
-function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVoice, reply, onCancelReply }: {
-  text: string; setText: (s: string) => void; onSend: (e?: React.FormEvent) => void; announce: boolean;
+type Person = { id: string; name: string; username: string; avatar: string | null };
+function Composer({ people, text, setText, onSend, announce, setAnnounce, onAttach, onVoice, reply, onCancelReply }: {
+  people: Person[]; text: string; setText: (s: string) => void; onSend: (e?: React.FormEvent) => void; announce: boolean;
   setAnnounce?: (b: boolean) => void; onAttach: () => void; onVoice: (b: Blob, mime: string, ms: number) => void;
   reply: { who: string; color: string; text: string } | null; onCancelReply: () => void;
 }) {
   const [emoji, setEmoji] = useState(false);
+  // "@" suggestions: the word being typed right before the cursor
+  const [caret, setCaret] = useState(0);
+  const tag = useMemo(() => { const m = text.slice(0, caret).match(/(?:^|\s)@([a-z0-9._]{0,30})$/i); return m ? m[1].toLowerCase() : null; }, [text, caret]);
+  const sugg = useMemo(() => tag === null ? [] : people.filter((p) => p.username.startsWith(tag) || p.name.toLowerCase().includes(tag)).slice(0, 6), [tag, people]);
+  function mention(p: Person) {
+    const before = text.slice(0, caret).replace(/@([a-z0-9._]{0,30})$/i, "@" + p.username + " ");
+    const next = before + text.slice(caret);
+    setText(next); setCaret(before.length);
+    requestAnimationFrame(() => { const ta = taRef.current; if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = before.length; } });
+  }
   useEffect(() => { // grow the box with the message, up to ~5 lines
     const ta = taRef.current; if (!ta) return;
     ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
@@ -633,12 +675,21 @@ function Composer({ text, setText, onSend, announce, setAnnounce, onAttach, onVo
           <button type="button" className="icon-btn" onClick={onCancelReply} aria-label="Cancel reply"><Icon name="x" size={18} /></button>
         </div>
       )}
+      {sugg.length > 0 && (
+        <div className="mention-list" role="listbox" aria-label="Mention someone">
+          {sugg.map((p) => (
+            <button type="button" key={p.id} role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => mention(p)}>
+              <Avatar name={p.name} seed={p.id} path={p.avatar} size={28} /><span className="grow ellipsis"><strong>{p.name}</strong> <small className="muted">@{p.username}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
       <form className={"composer" + (announce ? " announcing" : "")} onSubmit={(e) => { setEmoji(false); onSend(e); }}>
         {announce && setAnnounce && <button type="button" className="ann-chip" onClick={() => setAnnounce(false)}><Icon name="megaphone" size={14} /> Announcement <Icon name="x" size={14} /></button>}
         <button type="button" className="icon-btn plus-btn" onClick={onAttach} aria-label="Share a photo, file or poll"><Icon name="plus" /></button>
         <div className="ta-wrap">
           <textarea ref={taRef} rows={1} value={text} maxLength={4000} placeholder={announce ? "Write an announcement" : "Message"}
-            onChange={(e) => setText(e.target.value)} onFocus={() => setEmoji(false)}
+            onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }} onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)} onFocus={() => setEmoji(false)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); setEmoji(false); onSend(); } }} />
           <button type="button" className={"emoji-btn" + (emoji ? " on" : "")} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!emoji) taRef.current?.blur(); setEmoji(!emoji); }} aria-label={emoji ? "Show keyboard" : "Emoji"}>
             {emoji ? <Icon name="edit" size={20} /> : <Icon name="smile" size={21} />}

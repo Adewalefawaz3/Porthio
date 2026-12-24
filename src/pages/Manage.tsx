@@ -91,7 +91,44 @@ function Overview({ d, reload }: { d: any; reload: () => void }) {
           </div>
         )}
       </div>
+      <SalesByDay eventId={e.id} sales={sales} />
       {sales && sales.some((s) => s.price_kobo > 0) && <TestCheckout eventId={e.id} types={sales.filter((s) => s.price_kobo > 0)} />}
+    </div>
+  );
+}
+
+/** Tickets per day, check-ins and money in, at a glance. */
+function SalesByDay({ eventId, sales }: { eventId: string; sales: any[] | null }) {
+  const [days, setDays] = useState<{ day: string; tickets: number; gross_kobo: number; checked_in: number }[] | null>(null);
+  useEffect(() => { rpc<any[]>("event_sales_daily", { _event: eventId }).then(setDays).catch(() => setDays([])); }, [eventId]);
+  if (!days) return null;
+  const issued = (sales || []).reduce((n, s) => n + Number(s.issued), 0);
+  const cap = (sales || []).reduce((n, s) => n + Number(s.quantity), 0);
+  const inside = (sales || []).reduce((n, s) => n + Number(s.checked_in), 0);
+  const last = days.slice(-14);
+  const max = Math.max(1, ...last.map((d) => d.tickets));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  const todayN = days.find((d) => d.day === today)?.tickets || 0;
+  return (
+    <div className="card stack">
+      <h3 style={{ margin: 0 }}>At a glance</h3>
+      <div className="kpis">
+        <div><b>{issued}</b><small>of {cap} tickets out</small></div>
+        <div><b>{todayN}</b><small>today</small></div>
+        <div><b>{inside}</b><small>checked in</small></div>
+        <div><b>{cap ? Math.round((issued / cap) * 100) : 0}%</b><small>sold</small></div>
+      </div>
+      {last.length > 0 ? (
+        <div className="bars" role="img" aria-label={`Tickets per day for the last ${last.length} days`}>
+          {last.map((d) => (
+            <div key={d.day} className="bar-col" title={`${d.day}: ${d.tickets} tickets`}>
+              <span className="bar-n">{d.tickets}</span>
+              <span className="bar" style={{ height: `${Math.max(6, (d.tickets / max) * 100)}%` }} />
+              <small>{new Date(d.day + "T12:00:00").toLocaleDateString("en-NG", { day: "numeric", month: "short" })}</small>
+            </div>
+          ))}
+        </div>
+      ) : <p className="muted small">No tickets yet. Share your link to get the first sale.</p>}
     </div>
   );
 }

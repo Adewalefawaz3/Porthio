@@ -7,8 +7,10 @@ import { useAuth } from "../lib/auth";
 import { dateTime, naira, shareOrCopy } from "../lib/util";
 import { eventCat } from "../lib/categories";
 import { usePageMeta } from "../lib/seo";
+import { Verified, videoUrl } from "../components/Verified";
+import { dataSaver } from "../lib/datasaver";
 
-type Ev = { id: string; title: string; starts_at: string; ends_at?: string | null; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name: string; min_price: number | null; has_free: boolean; sold_out: boolean };
+type Ev = { id: string; title: string; starts_at: string; ends_at?: string | null; venue: string | null; school: string | null; poster_path: string | null; category?: string | null; organizer_name: string; min_price: number | null; has_free: boolean; sold_out: boolean; video_path?: string | null; organizer_username?: string | null; organizer_verified?: boolean };
 
 function when(e: Ev) {
   const now = Date.now(), s = new Date(e.starts_at).getTime(), end = e.ends_at ? new Date(e.ends_at).getTime() : s + 4 * 3600e3;
@@ -31,6 +33,9 @@ export default function Feed() {
   const [idx, setIdx] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const lastTap = useRef(0);
+  const [muted, setMuted] = useState(true);
+  const saver = dataSaver();
+  const [playIdx, setPlayIdx] = useState<number | null>(null); // data saver: only play what's tapped
 
   useEffect(() => { rpc<Ev[]>("discover_events", { _limit: 50 }).then(setRows).catch((e) => { toast(errText(e), "err"); setRows([]); }); }, []);
   useEffect(() => {
@@ -93,7 +98,15 @@ export default function Feed() {
               {near && <>
                 <div className="feed-blur"><EventCover title={e.title} poster={e.poster_path} category={e.category} big /></div>
                 <div className="feed-bg"><EventCover title={e.title} poster={e.poster_path} category={e.category} big /></div>
+                {e.video_path && i === idx && (!saver || playIdx === i) && (
+                  <video className="feed-video" src={videoUrl(e.video_path)!} autoPlay muted={muted} loop playsInline preload="auto" aria-label={"Preview of " + e.title} />
+                )}
               </>}
+              {e.video_path && i === idx && (
+                <button className="feed-sound glass" onClick={(ev) => { ev.stopPropagation(); if (saver && playIdx !== i) setPlayIdx(i); else setMuted(!muted); }} aria-label={saver && playIdx !== i ? "Play the video" : muted ? "Turn sound on" : "Mute"}>
+                  <Icon name={saver && playIdx !== i ? "play" : muted ? "speaker" : "micoff"} size={18} />{saver && playIdx !== i ? " Play video" : ""}
+                </button>
+              )}
               <div className="feed-shade" />
               {burst?.id === e.id && <span key={burst.k} className="heart-burst" style={{ left: burst.x, top: burst.y }}>❤️</span>}
               <div className="feed-side" onClick={(ev) => ev.stopPropagation()}>
@@ -107,7 +120,7 @@ export default function Feed() {
                   <span className={"fchip" + (w.live ? " live" : "")}>{w.live && <i />}{w.text}</span>
                   {cat && <span className="fchip">{cat.icon} {cat.label}</span>}
                 </div>
-                <p className="feed-org">@{(e.organizer_name || "organiser").replace(/\s+/g, "").toLowerCase()}</p>
+                <p className="feed-org">@{e.organizer_username || (e.organizer_name || "organiser").replace(/\s+/g, "").toLowerCase()} {e.organizer_verified && <Verified size={14} />}</p>
                 <h2>{e.title}</h2>
                 <p><Icon name="calendar" size={14} /> {dateTime(e.starts_at)}</p>
                 {e.venue && <p><Icon name="pin" size={14} /> {e.venue}</p>}

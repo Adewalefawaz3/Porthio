@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from "@supabase/supabase-js";
 import { isSharedDevice, setSharedDevice, supabase } from "./supabase";
 
-export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null; avatar_path?: string | null; username?: string | null; bio?: string | null; links?: Record<string, string> | null; created_at?: string; dm_policy?: "everyone" | "shared" | "nobody" };
+export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null; avatar_path?: string | null; username?: string | null; bio?: string | null; links?: Record<string, string> | null; created_at?: string; dm_policy?: "everyone" | "shared" | "nobody"; department?: string | null; level?: string | null };
 type Ctx = {
   session: Session | null;
   profile: Profile | null;
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); setIsAdmin(false); return; }
     const [{ data: p }, { data: a }] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, school, promo_code, avatar_path, username, bio, links, created_at, dm_policy").eq("id", s.user.id).maybeSingle(),
+      supabase.from("profiles").select("id, display_name, school, promo_code, avatar_path, username, bio, links, created_at, dm_policy, department, level").eq("id", s.user.id).maybeSingle(),
       supabase.from("platform_admins").select("user_id").eq("user_id", s.user.id).maybeSingle(),
     ]);
     setProfile(p as Profile | null);
@@ -55,6 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // remember which phone/computer and city this sign-in is from (for Signed-in devices)
   const sessKey = session ? jwtSession(session.access_token) || session.user.id : "";
+  // new account that arrived through someone's invite link (?ref=CODE): credit them, once
+  useEffect(() => {
+    if (!profile?.created_at || Date.now() - new Date(profile.created_at).getTime() > 3 * 864e5) return;
+    const flag = "porthio.refclaimed." + profile.id;
+    try { if (localStorage.getItem(flag)) return; } catch { /* ignore */ }
+    import("./ref").then(({ getRef }) => {
+      const code = getRef();
+      if (!code || code === profile.promo_code) return;
+      supabase.rpc("claim_referral", { _code: code }).then(() => { try { localStorage.setItem(flag, "1"); } catch { /* ignore */ } });
+    });
+  }, [profile?.id, profile?.created_at, profile?.promo_code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sessKey) setTimeout(() => import("./device").then((m) => m.reportDevice(sessKey)), 1500); }, [sessKey]);
 
   const signOut = useCallback(async () => {
