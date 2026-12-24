@@ -7,7 +7,8 @@ import { dataSaver, setDataSaver } from "../lib/datasaver";
 import { disableNotify, enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { useAuth } from "../lib/auth";
 import { errText, isSharedDevice, rpc, supabase } from "../lib/supabase";
-import { SCHOOLS } from "../lib/schools";
+import { FACULTIES, SCHOOL_GROUPS, facultyOf } from "../lib/schools";
+import { Picker } from "../components/Picker";
 import { applyTheme, getTheme, type ThemePref } from "../lib/theme";
 import { LINK_KINDS, cleanLink, linkList, type LinkKind, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
@@ -26,6 +27,7 @@ export default function Me() {
   const [name, setName] = useState("");
   const [school, setSchool] = useState("");
   const [dept, setDept] = useState("");
+  const [fac, setFac] = useState("");
   const [uname, setUname] = useState("");
   const [bio, setBio] = useState("");
   const [links, setLinks] = useState<Links>({});
@@ -35,7 +37,7 @@ export default function Me() {
   const photoRef = useRef<HTMLInputElement>(null);
 
   function resetForm() {
-    setName(profile?.display_name || ""); setSchool(profile?.school || ""); setDept(profile?.department || ""); setUname(profile?.username || "");
+    setName(profile?.display_name || ""); setSchool(profile?.school || ""); setDept(profile?.department || ""); setFac(profile?.faculty || ""); setUname(profile?.username || "");
     setBio(profile?.bio || ""); setLinks((profile?.links as Links) || {});
   }
   useEffect(resetForm, [profile]);
@@ -88,7 +90,7 @@ export default function Me() {
     setBusy(true);
     try {
       if (u !== profile?.username) await rpc("set_username", { _u: u });
-      const { error } = await supabase.from("profiles").update({ display_name: name.trim() || u, school: school.trim() || null, department: dept.trim() || null, bio: bio.trim() || null, links: clean }).eq("id", session!.user.id);
+      const { error } = await supabase.from("profiles").update({ display_name: name.trim() || u, school: school.trim() || null, department: dept.trim() || null, faculty: (dept.trim() ? fac || facultyOf(dept) : "") || null, bio: bio.trim() || null, links: clean }).eq("id", session!.user.id);
       if (error) throw error;
       await refreshProfile(); toast("Profile saved", "ok"); closeSheet();
     } catch (err) { toast(errText(err), "err"); }
@@ -239,8 +241,8 @@ export default function Me() {
             <textarea value={bio} onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))} rows={3} placeholder="e.g. 300L Computer Science · Event host · Loves football" />
             <small className="muted right">{bio.length}/{BIO_MAX}</small>
           </label>
-          <label className="field"><span>School, work or community <em className="opt-pill">Optional</em></span><input list="me-schools" value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} placeholder="e.g. University of Ilorin" /><datalist id="me-schools">{SCHOOLS.map((x) => <option key={x} value={x} />)}</datalist></label>
-          <label className="field"><span>Department <em className="opt-pill">Optional</em></span><input value={dept} onChange={(e) => setDept(e.target.value)} maxLength={80} placeholder="e.g. Computer Science" /></label>
+          <Picker label="School, work or community (optional)" title="Choose your school" value={school} onChange={setSchool} groups={SCHOOL_GROUPS} placeholder="e.g. University of Ilorin" hint="Not a student? Type your workplace or community and use it." />
+          <Picker label="Department (optional)" title="Choose your department" value={dept} onChange={(d) => { setDept(d); const f = facultyOf(d); if (f) setFac(f); }} groups={FACULTIES.map((f) => ({ label: f.name, items: f.departments }))} placeholder="Choose your department" />
           <fieldset className="field ep-links">
             <legend>Links <em className="opt-pill">Optional</em></legend>
             {LINK_KINDS.map((k) => (

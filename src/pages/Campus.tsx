@@ -8,7 +8,8 @@ import { useAuth } from "../lib/auth";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, fileSize } from "../lib/util";
 import { usePageMeta } from "../lib/seo";
-import { IDEA_TAGS, LEVELS, RES_KINDS, SCHOOLS } from "../lib/schools";
+import { FACULTIES, IDEA_TAGS, LEVELS, RES_KINDS, SCHOOL_GROUPS, facultyOf } from "../lib/schools";
+import { Picker } from "../components/Picker";
 
 type Res = { id: string; school: string; department: string | null; course_code: string | null; title: string; kind: string; session: string | null;
   file_name: string | null; file_mime: string | null; file_size: number | null; url: string | null; has_file: boolean; downloads: number; created_at: string;
@@ -64,6 +65,7 @@ export default function Campus() {
           <span><b>{ov?.resources ?? "–"}</b> resources</span>
           <span><b>{ov?.ideas ?? "–"}</b> ideas</span>
           {myDept && <span className="chip on sm-chip"><Icon name="book" size={12} /> {myDept}{profile?.level ? ` · ${profile.level}` : ""}</span>}
+          {profile?.faculty && <span className="muted small">Faculty of {profile.faculty}</span>}
         </div>
         <div className="ip-tabs campus-tabs" role="tablist">
           {(["resources", "ideas", "departments"] as Tab[]).map((t) => (
@@ -83,30 +85,40 @@ export default function Campus() {
 }
 
 /* ---------- school / department / level ---------- */
+function deptGroups(faculty: string) {
+  const f = FACULTIES.find((x) => x.name === faculty);
+  return f ? [{ label: f.name, items: f.departments }, ...FACULTIES.filter((x) => x !== f).map((x) => ({ label: x.name, items: x.departments }))]
+    : FACULTIES.map((x) => ({ label: x.name, items: x.departments }));
+}
+const FAC_GROUPS = [{ label: "Faculties", items: FACULTIES.map((f) => f.name) }];
+
 function SchoolForm({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
   const { session, profile } = useAuth();
   const [school, setSchool] = useState(profile?.school || "");
+  const [faculty, setFaculty] = useState(profile?.faculty || "");
   const [dept, setDept] = useState(profile?.department || "");
   const [level, setLevel] = useState(profile?.level || "");
   const [busy, setBusy] = useState(false);
+  function pickDept(d: string) {
+    setDept(d);
+    const f = facultyOf(d);
+    if (f) setFaculty(f);
+  }
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (school.trim().length < 2) return toast("Type or pick your school", "err");
+    if (school.trim().length < 2) return toast("Choose your school", "err");
     setBusy(true);
-    const { error } = await supabase.from("profiles").update({ school: school.trim(), department: dept.trim() || null, level: level || null }).eq("id", session!.user.id);
+    const { error } = await supabase.from("profiles").update({ school: school.trim(), faculty: faculty.trim() || null, department: dept.trim() || null, level: level || null }).eq("id", session!.user.id);
     setBusy(false);
     if (error) toast(errText(error), "err"); else { toast("Saved", "ok"); onSaved(); }
   }
   return (
     <form className="card stack" onSubmit={save}>
-      <label className="field"><span>School</span>
-        <input list="schools" value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. University of Ilorin" maxLength={120} required />
-        <datalist id="schools">{SCHOOLS.map((s) => <option key={s} value={s} />)}</datalist>
-        <small className="muted">Pick it from the list so you land with your schoolmates.</small>
-      </label>
-      <label className="field"><span>Department <span className="opt-pill">Optional</span></span>
-        <input value={dept} onChange={(e) => setDept(e.target.value)} placeholder="e.g. Computer Science" maxLength={80} />
-      </label>
+      <Picker label="School" title="Choose your school" value={school} onChange={setSchool} groups={SCHOOL_GROUPS} placeholder="Choose your university or polytechnic"
+        hint="All NUC-approved universities are listed. Type to search, e.g. “Ilorin”." />
+      <Picker label="Faculty" title="Choose your faculty" value={faculty} onChange={setFaculty} groups={FAC_GROUPS} placeholder="Choose your faculty (optional)" />
+      <Picker label="Department" title="Choose your department" value={dept} onChange={pickDept} groups={deptGroups(faculty)} placeholder="Choose your department (optional)"
+        hint={faculty ? `Departments in ${faculty} are first.` : "Picking a department fills in its faculty."} />
       <label className="field"><span>Level <span className="opt-pill">Optional</span></span>
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">Choose</option>
@@ -115,7 +127,7 @@ function SchoolForm({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () 
       </label>
       <div className="row gap">
         {onCancel && <button type="button" className="btn grow" onClick={onCancel}>Cancel</button>}
-        <button className="btn primary grow" disabled={busy}>{busy ? "Saving…" : "Go to my campus"}</button>
+        <button className="btn primary grow" disabled={busy || school.trim().length < 2}>{busy ? "Saving…" : "Go to my campus"}</button>
       </div>
       <small className="muted">Shown on your profile. You can change it any time.</small>
     </form>
@@ -258,7 +270,7 @@ function ShareResource({ open, onClose, school, dept, me, onDone }: { open: bool
           <label className="field grow"><span>Course code <span className="opt-pill">Optional</span></span><input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CSC 201" maxLength={16} /></label>
           <label className="field grow"><span>Session <span className="opt-pill">Optional</span></span><input value={sess} onChange={(e) => setSess(e.target.value)} placeholder="2023/2024" maxLength={20} /></label>
         </div>
-        <label className="field"><span>Department <span className="opt-pill">Optional</span></span><input value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="e.g. Computer Science" maxLength={80} /></label>
+        <Picker label="Department" title="Which department is it for?" value={department} onChange={setDepartment} groups={deptGroups(facultyOf(dept))} placeholder="Choose a department (optional)" />
         <div className="seg full" role="radiogroup" aria-label="File or link">
           <button type="button" role="radio" aria-checked={mode === "file"} className={mode === "file" ? "on" : ""} onClick={() => setMode("file")}><Icon name="file" size={14} /> Upload a file</button>
           <button type="button" role="radio" aria-checked={mode === "link"} className={mode === "link" ? "on" : ""} onClick={() => setMode("link")}><Icon name="link" size={14} /> Paste a link</button>
@@ -408,21 +420,27 @@ function IdeaThread({ idea, onClose, onComment }: { idea: Idea | null; onClose: 
 }
 
 /* ---------- departments ---------- */
+function groupByFaculty(ds: Overview["departments"]) {
+  const m = new Map<string, Overview["departments"]>();
+  ds.forEach((d) => { const f = facultyOf(d.name) || "Other departments"; m.set(f, [...(m.get(f) || []), d]); });
+  return [...m.entries()].sort((a, b) => (a[0] === "Other departments" ? 1 : b[0] === "Other departments" ? -1 : a[0].localeCompare(b[0])));
+}
 function Departments({ ov, myDept, pick }: { ov: Overview | null; myDept: string; pick: (d: string) => void }) {
   if (!ov) return <Spinner />;
   return (
     <div className="stack">
       <p className="muted small">Departments people at your school have joined. Tap one to see its notes and past questions.</p>
       {ov.departments.length === 0 && <Empty title="No departments yet" text="Add your department in Change (top right) so classmates can find what you share." />}
-      <div className="menu">
-        {ov.departments.map((d) => (
+      {groupByFaculty(ov.departments).map(([fac, list]) => <div className="menu" key={fac}>
+        <small className="menu-label">{fac}</small>
+        {list.map((d) => (
           <button key={d.name} className="menu-row" onClick={() => pick(d.name)}>
             <span className="tile t-blue"><Icon name="book" size={18} /></span>
             <span className="grow"><strong>{d.name}{d.name.toLowerCase() === myDept.toLowerCase() ? " · yours" : ""}</strong><small className="muted">{d.students} {d.students === 1 ? "student" : "students"} · {d.resources} {d.resources === 1 ? "resource" : "resources"}</small></span>
             <Icon name="chevron" size={16} />
           </button>
         ))}
-      </div>
+      </div>)}
       <Link to="/explore" className="card row gap campus-explore">
         <span className="tile t-purple"><Icon name="compass" size={18} /></span>
         <span className="grow"><strong>Find your department or hall community</strong><small className="muted">Or start one for your class: Create → New community</small></span>
