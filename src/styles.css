@@ -1425,3 +1425,5 @@ button.choice-card.on svg { color: var(--primary); }
 .board li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface); }
 .board li.me { outline: 2px solid var(--primary); }
 .board li > b { width: 22px; color: var(--text-2); }
+.search-pill.grow { flex-direction: row; }
+.search-pill input { flex: 1; min-width: 0; }
