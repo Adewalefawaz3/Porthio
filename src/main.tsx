@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { startLiveSaver } from "./lib/live";
 import { CONFIGURED } from "./lib/supabase";
 import { applyTheme } from "./lib/theme";
 import { captureRef } from "./lib/ref";
@@ -34,3 +35,6 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
       import("./lib/push").then((m) => setTimeout(() => m.subscribePush(), 4000));
   }).catch(() => {}));
 }
+
+// close the live connection while Porthio sits in the background (see lib/live.ts)
+startLiveSaver();

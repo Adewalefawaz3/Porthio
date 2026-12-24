@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLiveEpoch } from "../lib/live";
 import { enableNotify, notifyState, type NotifyState } from "../lib/notify";
 import { Link, useNavigate } from "react-router-dom";
 import { openDm } from "../lib/dm";
@@ -25,6 +26,7 @@ export default function Chats() {
       setGroups(g); setToday(t); setWaiting(w);
     } catch (e) { setError(errText(e)); }
   }, []);
+  const liveEpoch = useLiveEpoch();
   useEffect(() => {
     load();
     // new messages refresh the list, at most about once a second (keeps busy groups smooth)
@@ -34,7 +36,7 @@ export default function Chats() {
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);
     return () => { clearTimeout(t); supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); };
-  }, [load]);
+  }, [load, liveEpoch]);
 
   const todays = today.filter((t) => t.section === "today");
   const upcoming = today.filter((t) => t.section === "upcoming");

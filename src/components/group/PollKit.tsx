@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLiveEpoch } from "../../lib/live";
 import { Icon, Sheet, toast } from "../ui";
 import { errText, rpc, supabase } from "../../lib/supabase";
 
@@ -10,6 +11,7 @@ export function usePolls(groupId: string, live = true) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const chan = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const load = useCallback(() => rpc<Row[]>("poll_results", { _group: groupId }).then(setRows).catch(() => setRows([])), [groupId]);
+  const liveEpoch = useLiveEpoch();
   useEffect(() => {
     load();
     if (!live) return;
@@ -21,7 +23,7 @@ export function usePolls(groupId: string, live = true) {
       .subscribe();
     chan.current = ch;
     return () => { clearTimeout(t); supabase.removeChannel(ch); };
-  }, [groupId, load, live]);
+  }, [groupId, load, live, liveEpoch]);
   const polls = useMemo(() => {
     const m = new Map<string, Poll>();
     (rows || []).forEach((r) => {

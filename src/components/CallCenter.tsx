@@ -1,6 +1,7 @@
 // Always-on listener (while signed in): rings for incoming group calls and shows
 // notifications for new messages when you're not looking at that chat.
 import { useEffect, useRef, useState } from "react";
+import { livePaused, useLiveEpoch } from "../lib/live";
 import { pushActive } from "../lib/push";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase, rpc } from "../lib/supabase";
@@ -45,6 +46,7 @@ export default function CallCenter() {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   function dismiss() { stopRing.current?.(); stopRing.current = null; setRing(null); }
+  const liveEpoch = useLiveEpoch();
 
   useEffect(() => {
     if (!me) return;
@@ -92,8 +94,8 @@ export default function CallCenter() {
         else setBanner({ gid: m.group_id, title: gname, body: `${who}: ${text}` });
       })
       .subscribe();
-    return () => { clearTimeout(timer); supabase.removeChannel(ch); stopRing.current?.(); };
-  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { clearTimeout(timer); supabase.removeChannel(ch); if (!livePaused()) stopRing.current?.(); };
+  }, [me, liveEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 4500); return () => clearTimeout(t); }, [banner]);
 

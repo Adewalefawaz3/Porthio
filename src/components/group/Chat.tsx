@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLiveEpoch } from "../../lib/live";
 import { pushMessage } from "../../lib/push";
 import { Avatar, Icon, ReportSheet, Sheet, toast } from "../ui";
 import { NewPoll, PollCard, usePolls } from "./PollKit";
@@ -92,9 +93,11 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
     setLoaded(true);
   }, [gid, add, loadReacts]);
 
+  const liveEpoch = useLiveEpoch();
+  const shownGid = useRef("");
   useEffect(() => {
-    setMsgs([]); setLoaded(false); setReacts({}); setReplyTo(null); setExtra({});
-    loadLatest();
+    if (shownGid.current !== gid) { shownGid.current = gid; setMsgs([]); setLoaded(false); setReacts({}); setReplyTo(null); setExtra({}); }
+    loadLatest(); // also catches up after the live connection comes back
     let first = true;
     const ch = supabase.channel(`g:${gid}:msgs`)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `group_id=eq.${gid}` }, (p) => {
@@ -109,7 +112,7 @@ export default function Chat({ ctx }: { ctx: Ctx }) {
         if (s === "SUBSCRIBED") { if (!first) loadLatest(); first = false; }
       });
     return () => { supabase.removeChannel(ch); };
-  }, [gid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gid, liveEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // mark as read + announcement receipts
   const newest = msgs.length ? msgs[msgs.length - 1].id : 0;

@@ -11,6 +11,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { errText, rpc, supabase } from "./supabase";
 import { useAuth } from "./auth";
 import { iceServers, loadTurn } from "./voice";
+import { setLiveBusy, useLiveEpoch } from "./live";
 import { pushCall } from "./push";
 import { joinBlip, startRingback } from "./ring";
 import { setInCallGroup } from "../components/CallCenter";
@@ -82,12 +83,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   // one mutation at a time on our SFU session
   const run = <T,>(fn: () => Promise<T>) => { const p = queue.current.then(fn, fn); queue.current = p.catch(() => {}); return p; };
 
-  const acquire = useCallback((g: string) => {
-    if (!me) return;
-    const e = chans.current.get(g);
-    if (e) { e.refs++; return; }
+  const openChan = (g: string, refs: number) => {
     const ch = supabase.channel(`voice:${g}`, { config: { private: true, presence: { key: me }, broadcast: { self: false } } });
-    chans.current.set(g, { ch, refs: 1 });
+    chans.current.set(g, { ch, refs });
     ch.on("presence", { event: "sync" }, () => {
       const st = ch.presenceState() as Record<string, any[]>;
       const list: CallPeer[] = Object.entries(st).map(([id, metas]) => ({ id, ...metas[metas.length - 1] })).filter((p) => p.inCall);
@@ -97,7 +95,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (gidRef.current === g && joinedRef.current) syncRef.current(list);
     });
     ch.subscribe();
-  }, [me]);
+  };
+  const acquire = useCallback((g: string) => {
+    if (!me) return;
+    const e = chans.current.get(g);
+    if (e) { e.refs++; return; }
+    openChan(g, 1);
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the live connection came back after a pause: open the watched groups' channels again
+  const liveEpoch = useLiveEpoch();
+  useEffect(() => {
+    if (!liveEpoch) return;
+    [...chans.current.entries()].forEach(([g, e]) => { supabase.removeChannel(e.ch); openChan(g, e.refs); });
+  }, [liveEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
+  // never pause the connection during a call
+  useEffect(() => { setLiveBusy(() => joinedRef.current || !!stopBack.current); }, []);
   const release = useCallback((g: string) => {
     const e = chans.current.get(g);
     if (!e || --e.refs > 0) return;

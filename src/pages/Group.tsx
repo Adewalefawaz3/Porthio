@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLiveEpoch } from "../lib/live";
 import { useCall, useCallPeople } from "../lib/call";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
@@ -50,12 +51,13 @@ export default function Group() {
     const { count } = await supabase.from("join_requests").select("user_id", { count: "exact", head: true }).eq("group_id", id);
     setRequests(count || 0);
   }, [id, isAdmin]);
+  const liveEpoch = useLiveEpoch();
   useEffect(() => {
     loadRequests();
     if (!isAdmin) return;
     const ch = supabase.channel(`g:${id}:req`).on("postgres_changes", { event: "*", schema: "public", table: "join_requests", filter: `group_id=eq.${id}` }, () => loadRequests()).subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [id, isAdmin, loadRequests]);
+  }, [id, isAdmin, loadRequests, liveEpoch]);
 
   const [peer, setPeer] = useState<Peer | null>(null);
   useEffect(() => { if (group?.is_direct) rpc<Peer | null>("dm_peer", { _group: group.id }).then(setPeer).catch(() => {}); else setPeer(null); }, [group?.id, group?.is_direct]);
