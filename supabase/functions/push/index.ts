@@ -109,16 +109,20 @@ Deno.serve(async (req) => {
     if (body.action === "message") {
       const { data: m } = await admin.from("messages").select("id, group_id, user_id, kind, body, file_mime, created_at").eq("id", body.message_id).maybeSingle();
       if (!m || m.user_id !== user.id || Date.now() - new Date(m.created_at).getTime() > 5 * 60e3) return json({ sent: 0 });
-      const { data: g } = await admin.from("groups").select("name").eq("id", m.group_id).maybeSingle();
+      const { data: g } = await admin.from("groups").select("name, is_direct").eq("id", m.group_id).maybeSingle();
       const text = m.kind === "voice" ? "🎤 Voice note" : m.kind === "poll" ? "📊 Poll" : m.kind === "file" ? ((m.file_mime || "").startsWith("image/") ? "📷 Photo" : "📎 File") : m.kind === "announcement" ? "📣 " + (m.body || "") : m.body || "";
-      const sent = await sendTo(await recipients(m.group_id, user.id), { title: g?.name || "Porthio", body: `${who}: ${text}`.slice(0, 180), url: `/g/${m.group_id}`, tag: "g-" + m.group_id });
+      const dm = !!g?.is_direct;
+      const sent = await sendTo(await recipients(m.group_id, user.id), { title: dm ? who : g?.name || "Porthio", body: (dm ? text : `${who}: ${text}`).slice(0, 180), url: `/g/${m.group_id}`, tag: "g-" + m.group_id });
       return json({ sent });
     }
     if (body.action === "call") {
       const { data: mem } = await admin.from("group_members").select("user_id").eq("group_id", body.group_id).eq("user_id", user.id).maybeSingle();
       if (!mem) return json({ error: "Not in this group" }, 403);
-      const { data: g } = await admin.from("groups").select("name").eq("id", body.group_id).maybeSingle();
-      const sent = await sendTo(await recipients(body.group_id, user.id), { title: `📞 ${who} is calling`, body: `Voice call in ${g?.name || "your group"}. Tap to answer.`, url: `/g/${body.group_id}?call=1`, tag: "call-" + (body.call_id || body.group_id), call: true }, "high", 60);
+      // only ring for a call this person just started (stops repeat rings while a call is already live)
+      const { data: call } = await admin.from("group_calls").select("id, created_at, ended_at, started_by").eq("id", body.call_id || "00000000-0000-0000-0000-000000000000").eq("group_id", body.group_id).maybeSingle();
+      if (!call || call.started_by !== user.id || call.ended_at || Date.now() - new Date(call.created_at).getTime() > 60000) return json({ sent: 0, skipped: "not a new call" });
+      const { data: g } = await admin.from("groups").select("name, is_direct").eq("id", body.group_id).maybeSingle();
+      const sent = await sendTo(await recipients(body.group_id, user.id), { title: `📞 ${who} is calling`, body: g?.is_direct ? "Private voice call. Tap to answer." : `Voice call in ${g?.name || "your group"}. Tap to answer.`, url: `/g/${body.group_id}?call=1`, tag: "call-" + (body.call_id || body.group_id), call: true }, "high", 60);
       return json({ sent });
     }
     return json({ error: "Unknown action" }, 400);

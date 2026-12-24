@@ -750,7 +750,8 @@ button.choice-card.on svg { color: var(--primary); }
 .ip-desc { color: var(--text-2); font-size: .92rem; max-width: 420px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 6px !important; }
 .ip-desc.open { -webkit-line-clamp: unset; }
 .ip-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 440px; margin-top: 16px; }
-.ip-actions button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: .82rem; font-weight: 600; }
+.ip-actions button, .ip-actions a { text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: .82rem; font-weight: 600; }
+.ip-actions a { flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: .82rem; font-weight: 600; }
 .ip-actions svg { color: var(--primary); }
 .ip-tabs { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center; gap: 6px; padding: 8px 16px; background: var(--bg); }
 .ip-tabs button { border: 0; background: none; color: var(--text-2); font-weight: 700; padding: 9px 18px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
@@ -1340,3 +1341,15 @@ button.choice-card.on svg { color: var(--primary); }
 /* v19: past events on profiles */
 .pp-event.past { opacity: .78; }
 .pp-event.past:hover { opacity: 1; }
+
+/* v20: call bar shown on every page while you're on a call */
+.call-float { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; width: min(560px, calc(100vw - 20px)); border-radius: 999px; background: #12a150; color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.call-float .cf-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: #fff; text-decoration: none; font-size: 14px; }
+.call-float .live-dot { background: #fff; }
+.cf-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255,255,255,.18); color: #fff; cursor: pointer; flex-shrink: 0; }
+.cf-btn.off { background: #fff; color: #12a150; }
+.cf-btn.leave { background: #e5484d; }
+.cf-btn.leave svg { transform: rotate(135deg); }
+/* v21: setting rows whose choices wrap under the label on phones */
+.menu-row.wrap-row { flex-wrap: wrap; }
+@media (max-width: 520px) { .menu-row.wrap-row .seg { margin-left: 52px; } }

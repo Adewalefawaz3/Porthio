@@ -198,6 +198,7 @@ export default function Me() {
 
         <div className="menu">
           <small className="menu-label">Privacy and security</small>
+          <DmPolicyRow />
           <Row to="/me/devices" icon="phone" tone="t-blue" title="Devices" sub="Where you're signed in" />
           {!isSharedDevice() && <Row onClick={() => setSheet("password")} icon="lock" tone="t-gray" title={hasPassword ? "Password" : "Set a password"} sub={hasPassword ? "Change your password" : viaGoogle ? "You sign in with Google. Add a password to also sign in with email." : "Add a password to your account"} />}
           {!isSharedDevice() && <Row onClick={() => { setDelText(""); setSheet("delete"); }} icon="trash" tone="t-red" title="Delete account" sub="Remove your profile and leave everything" danger />}
@@ -271,5 +272,27 @@ export default function Me() {
         </form>
       </Sheet>
     </Shell>
+  );
+}
+
+/** Who can start a private chat with me. */
+function DmPolicyRow() {
+  const { session, profile, refreshProfile } = useAuth();
+  const v = profile?.dm_policy || "everyone";
+  async function pick(next: "everyone" | "shared" | "nobody") {
+    if (!session || next === v) return;
+    const { error } = await supabase.from("profiles").update({ dm_policy: next }).eq("id", session.user.id);
+    if (error) toast(errText(error), "err"); else { refreshProfile(); toast("Saved", "ok"); }
+  }
+  return (
+    <div className="menu-row wrap-row">
+      <span className="tile t-green"><Icon name="chat" size={18} /></span>
+      <span className="grow"><strong>Private messages</strong><small className="muted">Who can start a private chat with you</small></span>
+      <span className="seg" role="radiogroup" aria-label="Who can message you privately">
+        {([["everyone", "Anyone"], ["shared", "My groups"], ["nobody", "No one"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? "on" : ""} onClick={() => pick(k)}>{l}</button>
+        ))}
+      </span>
+    </div>
   );
 }

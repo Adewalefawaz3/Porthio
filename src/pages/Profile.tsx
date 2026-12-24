@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePageMeta } from "../lib/seo";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { Shell, PageHead } from "../components/Shell";
 import EventCover from "../components/EventCover";
 import { Avatar, Empty, Icon, Spinner, toast } from "../components/ui";
@@ -8,6 +8,7 @@ import { errText, rpc } from "../lib/supabase";
 import { linkList, type Links } from "../lib/links";
 import { shareOrCopy } from "../lib/util";
 import { useAuth } from "../lib/auth";
+import { openDm } from "../lib/dm";
 
 type PublicProfile = {
   id: string; display_name: string; username: string; avatar_path: string | null; bio: string | null; school: string | null;
@@ -24,6 +25,7 @@ const joinedLabel = (iso: string) => "Joined " + new Intl.DateTimeFormat("en-NG"
 export default function Profile() {
   const { username = "" } = useParams();
   const { session } = useAuth();
+  const nav = useNavigate();
   const back = session ? "/chats" : "/";
   const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
   usePageMeta(p ? `${p.display_name} (@${p.username})` : null, p?.bio || null);
@@ -64,7 +66,8 @@ export default function Profile() {
             {!p.is_me && session && <div><b>{p.shared_groups}</b><small>{p.shared_groups === 1 ? "group in common" : "groups in common"}</small></div>}
           </div>
           <div className="row gap center-row">
-            {p.is_me ? <Link className="btn primary" to="/me?edit=1"><Icon name="edit" size={16} /> Edit profile</Link> : null}
+            {p.is_me ? <Link className="btn primary" to="/me?edit=1"><Icon name="edit" size={16} /> Edit profile</Link>
+              : session ? <button className="btn primary" onClick={() => openDm(p.id, nav)}><Icon name="chat" size={16} /> Message</button> : null}
             <button className="btn" onClick={share}><Icon name="share" size={16} /> Share profile</button>
           </div>
           {!session && (

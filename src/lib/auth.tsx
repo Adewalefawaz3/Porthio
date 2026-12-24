@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from "@supabase/supabase-js";
 import { isSharedDevice, setSharedDevice, supabase } from "./supabase";
 
-export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null; avatar_path?: string | null; username?: string | null; bio?: string | null; links?: Record<string, string> | null; created_at?: string };
+export type Profile = { id: string; display_name: string; school: string | null; promo_code?: string | null; avatar_path?: string | null; username?: string | null; bio?: string | null; links?: Record<string, string> | null; created_at?: string; dm_policy?: "everyone" | "shared" | "nobody" };
 type Ctx = {
   session: Session | null;
   profile: Profile | null;
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); setIsAdmin(false); return; }
     const [{ data: p }, { data: a }] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, school, promo_code, avatar_path, username, bio, links, created_at").eq("id", s.user.id).maybeSingle(),
+      supabase.from("profiles").select("id, display_name, school, promo_code, avatar_path, username, bio, links, created_at, dm_policy").eq("id", s.user.id).maybeSingle(),
       supabase.from("platform_admins").select("user_id").eq("user_id", s.user.id).maybeSingle(),
     ]);
     setProfile(p as Profile | null);

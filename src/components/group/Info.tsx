@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import { Avatar, Empty, Icon, ReportSheet, Sheet, Spinner, toast } from "../ui";
 import { errText, rpc, signedUrl, supabase } from "../../lib/supabase";
+import { openDm } from "../../lib/dm";
 import { squareAvatar } from "../../lib/image";
 import { ago, fileSize, shareOrCopy, timeOnly, dayLabel } from "../../lib/util";
 import { FileChip } from "./Chat";
@@ -25,7 +26,9 @@ export default function Info({ ctx, open, tab, setTab, onClose, onChanged, reque
   const [busy, setBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
   if (!open) return null;
-  const t: InfoTab = (["members", "media", "settings"] as InfoTab[]).includes(tab) ? tab : "members";
+  const dm = !!group.is_direct;
+  const tabs: InfoTab[] = dm ? ["media", "settings"] : ["members", "media", "settings"];
+  const t: InfoTab = tabs.includes(tab) ? tab : tabs[0];
 
   async function setPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; e.target.value = "";
@@ -50,25 +53,27 @@ export default function Info({ ctx, open, tab, setTab, onClose, onChanged, reque
       </div>
       <div className="ip-scroll">
         <div className="ip-hero">
-          <button className="ip-photo" disabled={!ctx.isAdmin || busy} onClick={() => photoRef.current?.click()} aria-label={ctx.isAdmin ? "Change group photo" : "Group photo"}>
+          {dm ? <span className="ip-photo"><Avatar name={ctx.peer?.display_name || "Private chat"} seed={ctx.peer?.id || group.id} path={ctx.peer?.avatar_path || null} size={112} /></span> : <button className="ip-photo" disabled={!ctx.isAdmin || busy} onClick={() => photoRef.current?.click()} aria-label={ctx.isAdmin ? "Change group photo" : "Group photo"}>
             <Avatar name={group.name} seed={group.id} path={group.avatar_path} size={112} />
             {ctx.isAdmin && <span className="ip-cam">{busy ? "…" : <Icon name="camera" size={16} />}</span>}
-          </button>
+          </button>}
           <input ref={photoRef} type="file" accept="image/*" hidden onChange={setPhoto} />
-          <h1>{group.name}</h1>
-          <p className="muted">Group · {ctx.members.size} {ctx.members.size === 1 ? "member" : "members"}</p>
+          <h1>{dm ? ctx.peer?.display_name || "Private chat" : group.name}</h1>
+          {dm ? <p className="muted">Private chat{ctx.peer?.username ? <> · <Link to={`/u/${ctx.peer.username}`}>@{ctx.peer.username}</Link></> : null}</p>
+            : <p className="muted">Group · {ctx.members.size} {ctx.members.size === 1 ? "member" : "members"}</p>}
           {group.description && (
             <p className={"ip-desc" + (more ? " open" : "")} onClick={() => setMore(!more)}>{group.description}</p>
           )}
           <div className="ip-actions">
             <button onClick={() => { onClose(); onVoice(); }}><Icon name="phone" size={22} /><span>Voice call</span></button>
-            <button onClick={() => setInvite(true)}><Icon name="share" size={22} /><span>Invite</span></button>
+            {dm ? ctx.peer?.username && <Link to={`/u/${ctx.peer.username}`}><Icon name="user" size={22} /><span>Profile</span></Link>
+              : <button onClick={() => setInvite(true)}><Icon name="share" size={22} /><span>Invite</span></button>}
             <button onClick={() => setSearch(true)}><Icon name="search" size={22} /><span>Search</span></button>
           </div>
         </div>
 
         <div className="ip-tabs" role="tablist">
-          {(["members", "media", "settings"] as InfoTab[]).map((x) => (
+          {tabs.map((x) => (
             <button key={x} role="tab" aria-selected={t === x} className={t === x ? "on" : ""} onClick={() => setTab(x)}>
               {x === "members" ? "Members" : x === "media" ? "Media" : "Settings"}
               {x === "members" && ctx.isAdmin && requests > 0 && <b className="tab-dot">{requests}</b>}
@@ -205,7 +210,7 @@ function Members({ ctx, onInvite, onChanged, requests }: { ctx: Ctx; onInvite: (
         {sel && (
           <div className="stack">
             <div className="center"><Avatar name={sel.display_name} seed={sel.user_id} path={sel.avatar_path} size={72} /><p className="muted">{sel.role === "owner" ? "Group owner" : sel.role === "admin" ? "Group admin" : "Member"}{sel.school ? " · " + sel.school : ""}</p></div>
-            <MemberProfileLink userId={sel.user_id} />
+            <MemberProfileLink userId={sel.user_id} me={ctx.me} />
             {canManage(sel) && <div className="menu">
               {isOwner && (sel.role === "member"
                 ? <button className="menu-row" onClick={() => act(sel, "admin")}><span className="tile t-blue"><Icon name="shield" size={18} /></span><span className="grow"><strong>Make group admin</strong></span></button>
@@ -221,12 +226,43 @@ function Members({ ctx, onInvite, onChanged, requests }: { ctx: Ctx; onInvite: (
   );
 }
 
+/** Private chat: block or unblock the other person. */
+function DmSafety({ ctx }: { ctx: Ctx }) {
+  const peer = ctx.peer;
+  const [blocked, setBlocked] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!peer) return;
+    supabase.from("user_blocks").select("blocked").eq("blocker", ctx.me).eq("blocked", peer.id).maybeSingle().then(({ data }) => setBlocked(!!data));
+  }, [peer, ctx.me]);
+  if (!peer) return null;
+  const first = peer.display_name.split(" ")[0];
+  async function flip() {
+    if (!blocked && !confirm(`Block ${first}? They won't be able to message you privately, and you won't be able to message them.`)) return;
+    try { await rpc("set_block", { _user: peer!.id, _blocked: !blocked }); setBlocked(!blocked); toast(blocked ? `${first} is unblocked` : `${first} is blocked`, "ok"); }
+    catch (e) { toast(errText(e), "err"); }
+  }
+  return (
+    <div className="menu">
+      <small className="menu-label">Privacy</small>
+      <button className="menu-row" onClick={flip} disabled={blocked === null}>
+        <span className="tile t-red"><Icon name="x" size={18} /></span>
+        <span className="grow"><strong className={blocked ? "" : "danger-text"}>{blocked ? `Unblock ${first}` : `Block ${first}`}</strong><small className="muted">{blocked ? "You can message each other again" : "Stops private messages both ways"}</small></span>
+      </button>
+    </div>
+  );
+}
+
 /** "View profile" button for a group member (looks up their @username). */
-function MemberProfileLink({ userId }: { userId: string }) {
+function MemberProfileLink({ userId, me }: { userId: string; me?: string }) {
+  const nav = useNavigate();
   const [u, setU] = useState<string | null | undefined>(undefined);
   useEffect(() => { supabase.from("profiles").select("username").eq("id", userId).maybeSingle().then(({ data }) => setU(data?.username || null)); }, [userId]);
-  if (!u) return null;
-  return <Link className="btn block" to={`/u/${u}`}><Icon name="user" size={16} /> View profile · @{u}</Link>;
+  return (
+    <div className="row gap">
+      {u && <Link className="btn grow" to={`/u/${u}`}><Icon name="user" size={16} /> View profile</Link>}
+      {me && me !== userId && <button className="btn primary grow" onClick={() => openDm(userId, nav)}><Icon name="chat" size={16} /> Message</button>}
+    </div>
+  );
 }
 
 function Requests({ ctx, onChanged }: { ctx: Ctx; onChanged: () => void }) {
@@ -313,7 +349,7 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
   }
   async function leave() {
     const owner = ctx.myRole === "owner";
-    if (!confirm(owner && ctx.members.size === 1 ? "You're the only member. Leaving will delete the group. Continue?" : "Leave this group?")) return;
+    if (!confirm(g.is_direct ? "Delete this chat from your list?" : owner && ctx.members.size === 1 ? "You're the only member. Leaving will delete the group. Continue?" : "Leave this group?")) return;
     try { await rpc("leave_group", { _group: g.id }); nav("/chats", { replace: true }); } catch (e) { toast(errText(e), "err"); }
   }
   const slowLabel = (s: number) => (s === 0 ? "Off" : s < 60 ? `${s} seconds` : s === 60 ? "1 minute" : "5 minutes");
@@ -332,7 +368,8 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
 
   return (
     <div className="stack">
-      {admin && (
+      {g.is_direct && <DmSafety ctx={ctx} />}
+      {admin && !g.is_direct && (
         <div className="menu">
           <button className="menu-row" onClick={() => setEdit(true)}><span className="tile t-gray"><Icon name="edit" size={18} /></span><span className="grow"><strong>Edit group info</strong><small className="muted ellipsis">{g.description ? "Name and about" : "Add an about so people know what this group is for"}</small></span><Icon name="chevron" size={16} /></button>
         </div>
@@ -343,7 +380,7 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
           <button className="menu-row" onClick={() => nav(`/c/${g.community_id}`)}><span className="tile t-purple"><Icon name="compass" size={18} /></span><span className="grow"><strong>Open community</strong><small className="muted">Community admins choose who can join and post in this room</small></span><Icon name="chevron" size={16} /></button>
         </div>
       )}
-      {!g.community_id && <div className="menu">
+      {!g.community_id && !g.is_direct && <div className="menu">
         <small className="menu-label">Invites</small>
         <button className="menu-row" onClick={onInvite}><span className="tile t-orange"><Icon name="link" size={18} /></span><span className="grow"><strong>Invite link</strong><small className="muted">{g.joining_paused ? "Turned off" : "Share the link or QR code"}</small></span><Icon name="chevron" size={16} /></button>
         <button className="menu-row" disabled={!admin} onClick={() => save({ _join_mode: g.join_mode === "approval" ? "auto" : "approval" }, g.join_mode === "approval" ? "People with the link can now join straight away" : "New members now need an admin's approval")}>
@@ -369,15 +406,15 @@ function Settings({ ctx, onChanged, onInvite }: { ctx: Ctx; onChanged: () => voi
         </div>
         <small className="muted">Muting stops alerts on your phone and computer. Messages still arrive in the chat.</small>
       </Sheet>
-      <div className="menu">
+      {!g.is_direct && <div className="menu">
         <small className="menu-label">Chat permissions</small>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("posting")}><span className="tile t-green"><Icon name="chat" size={18} /></span><span className="grow"><strong>Send messages</strong><small className="muted">{g.posting === "everyone" ? "All members" : "Only admins"}</small></span>{admin && <Icon name="chevron" size={16} />}</button>
         <button className="menu-row" disabled={!admin} onClick={() => setPick("slow")}><span className="tile t-purple"><Icon name="clock" size={18} /></span><span className="grow"><strong>Slow mode</strong><small className="muted">{g.slow_mode_s ? `Members wait ${slowLabel(g.slow_mode_s)} between messages` : "Off"}</small></span>{admin && <Icon name="chevron" size={16} />}</button>
         <div className="menu-row"><span className="tile t-blue"><Icon name="users" size={18} /></span><span className="grow"><strong>Admins</strong><small className="muted ellipsis">{admins.join(", ")}</small></span></div>
-      </div>
+      </div>}
       <div className="menu">
-        <button className="menu-row" onClick={leave}><span className="tile t-red"><Icon name="logout" size={18} /></span><span className="grow"><strong className="danger-text">Leave group</strong></span></button>
-        <button className="menu-row" onClick={() => setReport({ type: "group", id: g.id })}><span className="tile t-red"><Icon name="flag" size={18} /></span><span className="grow"><strong className="danger-text">Report group</strong></span></button>
+        <button className="menu-row" onClick={leave}><span className="tile t-red"><Icon name="logout" size={18} /></span><span className="grow"><strong className="danger-text">{g.is_direct ? "Delete chat" : "Leave group"}</strong>{g.is_direct && <small className="muted">Removes it from your list. It comes back if they message you again.</small>}</span></button>
+        <button className="menu-row" onClick={() => setReport({ type: "group", id: g.id })}><span className="tile t-red"><Icon name="flag" size={18} /></span><span className="grow"><strong className="danger-text">{g.is_direct ? "Report chat" : "Report group"}</strong></span></button>
         {ctx.myRole === "owner" && <button className="menu-row" onClick={() => { setConfirmName(""); setPick("delete"); }}><span className="tile t-red"><Icon name="trash" size={18} /></span><span className="grow"><strong className="danger-text">Delete group</strong><small className="muted">For everyone. Can't be undone.</small></span></button>}
       </div>
 

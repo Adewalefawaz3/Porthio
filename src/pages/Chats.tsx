@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { enableNotify, notifyState, type NotifyState } from "../lib/notify";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { openDm } from "../lib/dm";
 import { Shell } from "../components/Shell";
-import { Avatar, ErrorBox, Icon } from "../components/ui";
+import { Avatar, ErrorBox, Icon, Sheet } from "../components/ui";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { ago, clock, dayLabel } from "../lib/util";
 import { usePageMeta } from "../lib/seo";
 
-type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null; community_id?: string | null; community_name?: string | null };
+type G = { id: string; name: string; role: string; member_count: number; unread: number; pending_requests: number; last_body: string | null; last_kind: string | null; last_at: string | null; last_sender: string | null; created_at: string; avatar_path?: string | null; community_id?: string | null; community_name?: string | null; is_direct?: boolean; peer_id?: string | null; peer_username?: string | null };
 type MyComm = { id: string; name: string; avatar_path: string | null; role: string; unread: number; pending_requests: number };
 
 export default function Chats() {
@@ -43,11 +44,12 @@ export default function Chats() {
   const [q, setQ] = useState("");
   const [comms, setComms] = useState<MyComm[]>([]);
   useEffect(() => { rpc<MyComm[]>("my_communities").then(setComms).catch(() => {}); }, [groups]);
-  const [filter, setFilter] = useState<"all" | "unread" | "groups" | "rooms">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "private" | "groups" | "rooms">("all");
+  const [newDm, setNewDm] = useState(false);
   const unreadCount = (groups || []).filter((g) => g.unread > 0).length;
   const shown = (groups || []).filter((g) =>
     (!q || g.name.toLowerCase().includes(q.toLowerCase())) &&
-    (filter === "all" || (filter === "unread" && g.unread > 0) || (filter === "groups" && !g.community_id) || (filter === "rooms" && !!g.community_id)));
+    (filter === "all" || (filter === "unread" && g.unread > 0) || (filter === "private" && !!g.is_direct) || (filter === "groups" && !g.community_id && !g.is_direct) || (filter === "rooms" && !!g.community_id)));
   const timeLabel = (iso: string) => {
     const d = new Date(iso); const now = new Date();
     if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -61,6 +63,7 @@ export default function Chats() {
         <div className="ch-top">
           <h1>Chats</h1>
           <div className="row gap-xs">
+            <button className="icon-btn" onClick={() => setNewDm(true)} aria-label="New private chat" title="New private chat"><Icon name="edit" /></button>
             <Link to="/join" className="icon-btn" aria-label="Join with a link or code" title="Join with a link or code"><Icon name="link" /></Link>
           </div>
         </div>
@@ -68,6 +71,7 @@ export default function Chats() {
         <div className="chips">
           <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All</button>
           <button className={"chip" + (filter === "unread" ? " on" : "")} onClick={() => setFilter("unread")}>Unread{unreadCount ? <b>{unreadCount}</b> : null}</button>
+          <button className={"chip" + (filter === "private" ? " on" : "")} onClick={() => setFilter("private")}>Private</button>
           <button className={"chip" + (filter === "groups" ? " on" : "")} onClick={() => setFilter("groups")}>Groups</button>
           <button className={"chip" + (filter === "rooms" ? " on" : "")} onClick={() => setFilter("rooms")}>Community rooms</button>
         </div>
@@ -117,12 +121,14 @@ export default function Chats() {
             </div>
           </div>
         )}
-        {groups && groups.length > 0 && shown.length === 0 && <p className="muted center" style={{ padding: 24 }}>No chats match.</p>}
+        {groups && groups.length > 0 && shown.length === 0 && (filter === "private"
+          ? <div className="center stack" style={{ padding: 24 }}><p className="muted">No private chats yet.</p><button className="btn primary" onClick={() => setNewDm(true)}><Icon name="edit" size={16} /> Message someone</button></div>
+          : <p className="muted center" style={{ padding: 24 }}>No chats match.</p>)}
         <ul className="list chat-list">
           {shown.map((g) => (
             <li key={g.id}>
               <Link to={`/g/${g.id}`} className={"chat-row" + (g.unread > 0 ? " unread" : "")}>
-                <Avatar name={g.name} seed={g.id} path={g.avatar_path} size={52} />
+                <Avatar name={g.name} seed={g.is_direct ? g.peer_id || g.id : g.id} path={g.avatar_path} size={52} />
                 <span className="grow">
                   {g.community_name && <small className="cr-comm ellipsis">{g.community_name} ›</small>}
                   <span className="cr-line"><strong className="ellipsis">{g.community_name ? "# " : ""}{g.name}</strong><small className="cr-time">{timeLabel(g.last_at || g.created_at)}</small></span>
@@ -139,7 +145,38 @@ export default function Chats() {
           ))}
         </ul>
       </div>
+      <NewDmSheet open={newDm} onClose={() => setNewDm(false)} />
     </Shell>
+  );
+}
+
+type Person = { id: string; display_name: string; username: string; avatar_path: string | null; school: string | null };
+function NewDmSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const nav = useNavigate();
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<Person[] | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 2) { setRows(null); return; }
+    const t = setTimeout(() => rpc<Person[]>("find_people", { _q: q.trim() }).then(setRows).catch(() => setRows([])), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  return (
+    <Sheet open={open} title="New private chat" onClose={onClose}>
+      <div className="stack">
+        <label className="search-pill"><Icon name="search" size={18} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or @username" aria-label="Find someone" /></label>
+        {rows === null && <p className="muted small">Type at least 2 letters of their name or @username.</p>}
+        {rows && rows.length === 0 && <p className="muted small">No one found. Check the spelling, or ask them for their @username.</p>}
+        <div className="menu">
+          {rows?.map((p) => (
+            <button key={p.id} className="menu-row" onClick={() => { onClose(); openDm(p.id, nav); }}>
+              <Avatar name={p.display_name} seed={p.id} path={p.avatar_path} size={40} />
+              <span className="grow"><strong className="ellipsis">{p.display_name}</strong><small className="muted ellipsis">@{p.username}{p.school ? " · " + p.school : ""}</small></span>
+              <Icon name="chat" size={18} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
   );
 }
 

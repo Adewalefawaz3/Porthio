@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pushCall } from "../lib/push";
-import { setInCallGroup } from "../components/CallCenter";
-import { joinBlip, startRingback } from "../lib/ring";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCall, useCallPeople } from "../lib/call";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { Avatar, Icon, Spinner, toast } from "../components/ui";
-import { useVoiceRoom } from "../lib/voice";
 import { errText, rpc, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import Chat from "../components/group/Chat";
 import Info, { type InfoTab } from "../components/group/Info";
-import type { Ctx, Group as G, Member } from "../components/group/types";
+import type { Ctx, Group as G, Member, Peer } from "../components/group/types";
 
 
 export default function Group() {
@@ -60,7 +57,9 @@ export default function Group() {
     return () => { supabase.removeChannel(ch); };
   }, [id, isAdmin, loadRequests]);
 
-  const ctx: Ctx | null = useMemo(() => group ? { group, me, myRole, isAdmin, members, reloadMembers: loadMembers } : null, [group, me, myRole, isAdmin, members, loadMembers]);
+  const [peer, setPeer] = useState<Peer | null>(null);
+  useEffect(() => { if (group?.is_direct) rpc<Peer | null>("dm_peer", { _group: group.id }).then(setPeer).catch(() => {}); else setPeer(null); }, [group?.id, group?.is_direct]);
+  const ctx: Ctx | null = useMemo(() => group ? { group, me, myRole, isAdmin, members, reloadMembers: loadMembers, peer } : null, [group, me, myRole, isAdmin, members, loadMembers, peer]);
   const setInfo = (t: InfoTab | null) => { const p = new URLSearchParams(params); if (t) p.set("info", t); else p.delete("info"); setParams(p, { replace: true }); };
   const refresh = () => { loadGroup(); loadMembers(); loadRequests(); };
 
@@ -69,47 +68,20 @@ export default function Group() {
     if (!group?.community_id) return;
     supabase.from("communities").select("name").eq("id", group.community_id).maybeSingle().then(({ data }) => setCommName(data?.name || ""));
   }, [group?.community_id]);
-  const voice = useVoiceRoom(id, me, profile?.display_name || "Member", profile?.avatar_path || null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const callId = useRef<string | null>(null);
-  const stopBack = useRef<(() => void) | null>(null);
-  const [ringing, setRinging] = useState(false);
-  function stopRingback() { stopBack.current?.(); stopBack.current = null; setRinging(false); }
+  const call = useCall();
+  const live = useCallPeople(id);
+  const inThis = call.joined && call.gid === id;
   async function startVoice() {
-    setVoiceOpen(true);
-    if (voice.joined) return;
-    const starting = voice.people.length === 0;
-    try { await voice.join(); } catch (e) { toast(errText(e), "err"); setVoiceOpen(false); return; }
-    if (starting) {
-      // ring everyone else in the group
-      try { callId.current = await rpc<string>("start_call", { _group: id }); } catch { callId.current = null; }
-      pushCall(id!, callId.current); // ring phones where Porthio is closed
-      stopBack.current = startRingback(); setRinging(true);
-      setTimeout(() => { if (stopBack.current) { stopRingback(); toast("No one has answered yet. You can stay in the call or leave."); } }, 45000);
-    }
+    if (!group) return;
+    if (call.joined && call.gid !== id && !confirm(`You're on a call in ${call.gname}. Leave it and join this one?`)) return;
+    try { await call.join(id, group.is_direct ? peer?.display_name || "Private chat" : group.name); } catch (e) { toast(errText(e), "err"); }
   }
-  async function leaveVoice() {
-    const alone = voice.people.filter((p) => p.id !== me).length === 0;
-    stopRingback();
-    await voice.leave();
-    if (callId.current && alone) rpc("end_call", { _id: callId.current }).catch(() => {});
-    callId.current = null;
-  }
-  // someone picked up
-  const others = voice.people.filter((p) => p.id !== me).length;
-  const prevOthers = useRef(0);
+  // answered from the incoming-call screen or a call notification: /g/<id>?call=1
   useEffect(() => {
-    if (voice.joined && others > prevOthers.current) { if (stopBack.current) stopRingback(); joinBlip(); }
-    prevOthers.current = others;
-  }, [others, voice.joined]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setInCallGroup(voice.joined ? id : null); }, [voice.joined, id]);
-  useEffect(() => () => { stopBack.current?.(); setInCallGroup(null); }, []);
-  // answered from the incoming-call screen: /g/<id>?call=1
-  useEffect(() => {
-    if (params.get("call") !== "1" || !voice.ready || !group) return;
+    if (params.get("call") !== "1" || !live.ready || !group) return;
     const next = new URLSearchParams(params); next.delete("call"); setParams(next, { replace: true });
     startVoice();
-  }, [voice.ready, group, params]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live.ready, group, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (group === undefined) return <Shell hideNav><Spinner /></Shell>;
   if (!group || !ctx) return (
@@ -121,73 +93,45 @@ export default function Group() {
       </div>
     </Shell>
   );
-  const inCall = voice.people.length;
+  const inCall = live.people.length;
 
   return (
     <Shell hideNav>
       <div className="group-page">
         <header className="group-head">
           <Link to={group.community_id ? `/c/${group.community_id}` : "/chats"} className="icon-btn" aria-label="Back"><Icon name="back" /></Link>
+          {group.is_direct ? (
+            <button className="group-title" onClick={() => setInfo("media")}>
+              <Avatar name={peer?.display_name || "Private chat"} seed={peer?.id || group.id} path={peer?.avatar_path || null} size={40} />
+              <span className="grow"><strong className="ellipsis">{peer?.display_name || "Private chat"}</strong>
+                <small className="muted ellipsis">{inCall ? `🔊 On a call · tap the phone to join` : peer?.username ? `@${peer.username} · private chat` : "Private chat"}</small></span>
+            </button>
+          ) : (
           <button className="group-title" onClick={() => setInfo("members")}>
             <Avatar name={group.name} seed={group.id} path={group.avatar_path} size={40} />
             <span className="grow"><strong className="ellipsis">{group.community_id ? "# " : ""}{group.name}</strong>
               <small className="muted ellipsis">{inCall ? `🔊 ${inCall} on a call · tap the phone to join` : group.community_id ? `${commName || "Community"} · ${members.size} in this room` : memberLine}</small></span>
-          </button>
+          </button>)}
           <button className={"icon-btn voice-btn" + (inCall ? " live" : "")} onClick={startVoice} aria-label="Voice call" title="Voice call"><Icon name="phone" /></button>
-          <button className="icon-btn badge-wrap" onClick={() => setInfo(isAdmin && requests ? "members" : "members")} aria-label="Group info">
+          <button className="icon-btn badge-wrap" onClick={() => setInfo(group.is_direct ? "media" : "members")} aria-label={group.is_direct ? "Chat info" : "Group info"}>
             <Icon name="info" />{isAdmin && requests > 0 && <span className="badge">{requests}</span>}
           </button>
         </header>
-        {inCall > 0 && !voice.joined && (
+        {inCall > 0 && !inThis && (
           <button className="voice-bar" onClick={startVoice}>
-            <span className="vb-avs">{voice.people.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} seed={p.id} path={p.avatar} size={24} />)}</span>
+            <span className="vb-avs">{live.people.slice(0, 3).map((p) => <Avatar key={p.id} name={p.name} seed={p.id} path={p.avatar} size={24} />)}</span>
             <span className="grow">Voice chat is live · {inCall} {inCall === 1 ? "person" : "people"}</span>
             <span className="btn sm primary">Join</span>
           </button>
         )}
-        {voice.joined && !voiceOpen && (
-          <button className="voice-bar on" onClick={() => setVoiceOpen(true)}>
-            <span className="live-dot" /><span className="grow">You're in voice chat{voice.muted ? " (muted)" : ""}</span><span className="muted small">Tap to open</span>
+        {inThis && !call.open && (
+          <button className="voice-bar on" onClick={() => call.setOpen(true)}>
+            <span className="live-dot" /><span className="grow">You're on the call{call.muted ? " (muted)" : ""}</span><span className="muted small">Tap to open</span>
           </button>
         )}
         <div className="group-body"><Chat ctx={ctx} /></div>
       </div>
       <Info ctx={ctx} open={!!info} tab={info || "members"} setTab={(t) => setInfo(t)} onClose={() => setInfo(null)} onChanged={refresh} requests={requests} onVoice={startVoice} />
-      <VoiceSheet open={voiceOpen} onClose={() => setVoiceOpen(false)} voice={voice} group={group} me={me} ringing={ringing} onLeave={leaveVoice} />
     </Shell>
-  );
-}
-
-function VoiceSheet({ open, onClose, voice, group, me, ringing, onLeave }: { open: boolean; onClose: () => void; voice: ReturnType<typeof useVoiceRoom>; group: G; me: string; ringing: boolean; onLeave: () => Promise<void> }) {
-  if (!open) return null;
-  return (
-    <div className="voice-sheet" role="dialog" aria-label="Voice chat">
-      <div className="vs-top">
-        <button className="icon-btn" onClick={onClose} aria-label="Minimise"><Icon name="back" /></button>
-        <span className="grow center"><strong>{ringing ? "Ringing…" : "Voice chat"}</strong><small className="muted block">{group.name}</small></span>
-        <span style={{ width: 40 }} />
-      </div>
-      <div className="vs-grid">
-        {voice.connecting && !voice.people.length && <p className="muted">Connecting…</p>}
-        {voice.people.map((p) => (
-          <div key={p.id} className={"vs-person" + (p.muted ? " muted" : "")}>
-            <Avatar name={p.name} seed={p.id} path={p.avatar} size={76} />
-            <strong className="ellipsis">{p.id === me ? "You" : p.name}</strong>
-            {p.muted && <span className="vs-mute"><Icon name="micoff" size={14} /></span>}
-          </div>
-        ))}
-      </div>
-      <p className="muted small center vs-note">Voice chat is for group members only. Works best for up to 8 people on a good network.</p>
-      <div className="vs-controls">
-        {voice.joined ? <>
-          <button className={"vs-btn" + (voice.muted ? " off" : "")} onClick={voice.toggleMute}><Icon name={voice.muted ? "micoff" : "mic"} size={26} /><small>{voice.muted ? "Unmute" : "Mute"}</small></button>
-          <button className={"vs-btn" + (voice.speaker ? " on" : "")} onClick={async () => {
-            const ok = await voice.toggleSpeaker();
-            if (!ok) toast(/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone the browser picks the speaker. Use the volume buttons, or tap the AirPlay/audio icon in Control Center to switch." : "This browser doesn't let websites switch the speaker. Use your volume buttons.");
-          }}><Icon name="speaker" size={26} /><small>Speaker</small></button>
-          <button className="vs-btn leave" onClick={async () => { await onLeave(); onClose(); }}><Icon name="phone" size={26} /><small>{ringing ? "Cancel" : "Leave"}</small></button>
-        </> : <button className="vs-btn join" onClick={() => voice.join().catch((e) => toast(errText(e), "err"))}><Icon name="mic" size={26} /><small>Join</small></button>}
-      </div>
-    </div>
   );
 }

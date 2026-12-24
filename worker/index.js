@@ -36,6 +36,9 @@ export default {
       const servers = (data.iceServers || []).map((s) => ({ ...s, urls: [].concat(s.urls).filter((u) => !/:53\b/.test(u)) }));
       return json({ iceServers: servers, ttl: 6 * 3600 });
     }
+    // Group calls go through Cloudflare Realtime SFU (one connection per person, so calls hold 50+ people).
+    // The browser never sees the app token: it calls these routes and the Worker adds it.
+    if (url.pathname.startsWith("/api/sfu/")) return sfu(request, url, env);
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     if (url.pathname === "/sitemap.xml") return sitemap(env);
     const sm = STATIC_META[url.pathname.replace(/\/$/, "") || "/"];
@@ -56,6 +59,28 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+const SFU_ROUTES = [
+  ["POST", /^\/sessions\/new$/],
+  ["POST", /^\/sessions\/[A-Za-z0-9_-]{8,80}\/tracks\/new$/],
+  ["PUT", /^\/sessions\/[A-Za-z0-9_-]{8,80}\/renegotiate$/],
+  ["PUT", /^\/sessions\/[A-Za-z0-9_-]{8,80}\/tracks\/close$/],
+];
+async function sfu(request, url, env) {
+  if (!env.REALTIME_APP_ID || !env.REALTIME_APP_TOKEN) return json({ error: "Calls are not set up yet" }, 503);
+  const rest = url.pathname.slice("/api/sfu".length);
+  if (!SFU_ROUTES.some(([m, re]) => m === request.method && re.test(rest))) return json({ error: "Not found" }, 404);
+  const user = await signedInUser(request, env);
+  if (!user) return json({ error: "Sign in first" }, 401);
+  const body = request.method === "POST" && rest === "/sessions/new" ? undefined : await request.text();
+  if (body && body.length > 200000) return json({ error: "Too large" }, 413);
+  const r = await fetch(`https://rtc.live.cloudflare.com/v1/apps/${env.REALTIME_APP_ID}${rest}`, {
+    method: request.method,
+    headers: { authorization: `Bearer ${env.REALTIME_APP_TOKEN}`, ...(body ? { "content-type": "application/json" } : {}) },
+    body,
+  });
+  return new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
 
 const SITE = "https://porthio.com";
 

@@ -7,7 +7,9 @@
   // Public values only (same as the app's VITE_ settings). Secrets are set in Cloudflare, never here.
   "vars": {
     "SUPABASE_URL": "https://ujgwlqowjtqrqidsyuyq.supabase.co",
-    "SUPABASE_ANON_KEY": "sb_publishable_S_e88Xy1jyeunDcp3Cm-1Q_ghQExaLB"
+    "SUPABASE_ANON_KEY": "sb_publishable_S_e88Xy1jyeunDcp3Cm-1Q_ghQExaLB",
+    // Cloudflare Realtime SFU app for group calls (its token is the secret REALTIME_APP_TOKEN)
+    "REALTIME_APP_ID": "6a9c315878906f7c8143436eb8a59add"
   },
   // Live domain. www.porthio.com is sent to porthio.com by a Cloudflare redirect rule.
   // Keep the old porthio.adewalefawaz3.workers.dev address alive: shared links still open and are sent to porthio.com.

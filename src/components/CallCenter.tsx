@@ -74,7 +74,8 @@ export default function CallCenter() {
         if (Date.now() - new Date(c.created_at).getTime() > 45000) return;
         stopRing.current?.();
         setRing(c);
-        stopRing.current = startRingtone();
+        // already on another call: show it quietly, no ringtone over the person you're talking to
+        stopRing.current = inCallGroup ? null : startRingtone();
         if (!pushActive()) show(`📞 ${c.caller_name || "Someone"} is calling`, `Voice call in ${c.group_name || "your group"}. Tap to answer.`, `/g/${c.group_id}?call=1`, "call-" + c.id, { requireInteraction: true, renotify: true });
         clearTimeout(timer);
         timer = window.setTimeout(() => { stopRing.current?.(); stopRing.current = null; setRing((r) => (r?.id === c.id ? null : r)); }, 40000);
@@ -108,8 +109,8 @@ export default function CallCenter() {
       <div className="incoming" role="dialog" aria-label="Incoming call">
         <div className="in-card">
           <div className="in-ripple"><Avatar name={ring.group_name || "Call"} seed={ring.group_id} size={84} /></div>
-          <strong className="in-title">{ring.group_name || "Group call"}</strong>
-          <small className="muted">{ring.caller_name || "Someone"} is calling · voice</small>
+          <strong className="in-title">{ring.group_name === "Private chat" ? ring.caller_name || "Private call" : ring.group_name || "Group call"}</strong>
+          <small className="muted">{ring.caller_name || "Someone"} is calling · voice{inCallGroup ? " · you're on another call" : ""}</small>
           <div className="in-actions">
             <button className="in-btn decline" onClick={dismiss} aria-label="Decline"><Icon name="phone" size={26} /><small>Decline</small></button>
             <button className="in-btn accept" onClick={() => { const g = ring.group_id; dismiss(); nav(`/g/${g}?call=1`); }} aria-label="Answer"><Icon name="phone" size={26} /><small>Answer</small></button>
