@@ -13,11 +13,12 @@ type R = { id: string; target_type: "message" | "group" | "event" | "resource" |
  * and has its own sign-in (separate from the app). Only platform admins get in; the database
  * refuses the data to anyone else. Address: /ops-w4zh29wbr3wm (set in App.tsx). Keep it private. */
 
-type Sec = "overview" | "review" | "events" | "reports" | "users" | "admins";
+type Sec = "overview" | "review" | "events" | "payouts" | "reports" | "users" | "admins";
 const NAV: { id: Sec; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "chart" },
   { id: "review", label: "Event reviews", icon: "calendar" },
   { id: "events", label: "All events", icon: "ticket" },
+  { id: "payouts", label: "Payouts", icon: "download" },
   { id: "reports", label: "Reports", icon: "flag" },
   { id: "users", label: "Users", icon: "users" },
   { id: "admins", label: "Admins", icon: "shield" },
@@ -73,6 +74,7 @@ export default function Admin() {
           {sec === "overview" && <Stats />}
           {sec === "review" && <Reviews />}
           {sec === "events" && <AllEvents />}
+          {sec === "payouts" && <Payouts />}
           {sec === "reports" && <Reports />}
           {sec === "users" && <Users />}
           {sec === "admins" && <Admins />}
@@ -328,6 +330,52 @@ function Reviews() {
 
 type AE = { id: string; title: string; status: string; starts_at: string; ends_at: string; venue: string | null; category: string | null; poster_path: string | null; organizer_name: string; organizer_username: string | null; tickets: number; paid_orders: number; revenue_kobo: number; created_at: string };
 const ST: Record<string, string> = { draft: "Draft", pending: "In review", published: "Live", rejected: "Needs changes", cancelled: "Cancelled" };
+
+/** Organiser payout accounts. Paystack holds the first payout to a new or changed account until it is
+ * verified in the Paystack dashboard, so unverified ones are listed first. */
+type PayoutRow = { user_id: string; name: string | null; username: string | null; bank_name: string; account_name: string; account_last4: string;
+  subaccount_code: string | null; updated_at: string; verified: boolean | null; active: boolean | null; sales: number; gross_kobo: number; organiser_kobo: number };
+function Payouts() {
+  const [rows, setRows] = useState<PayoutRow[] | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(async () => {
+    setErr(""); setRows(null);
+    const { data, error } = await ops.functions.invoke("payouts", { body: { action: "admin_list" } });
+    if (error || data?.error) setErr(data?.error || "Couldn't load payout accounts. Try again."); else setRows(data.payouts);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const waiting = (rows || []).filter((r) => r.verified === false).length;
+  return (
+    <div className="stack">
+      <div className={"card row gap" + (waiting ? " ops-alert" : "")}>
+        <span className="grow">
+          <strong>{rows === null ? "Checking with Paystack…" : waiting ? `${waiting} payout account${waiting === 1 ? "" : "s"} waiting for verification` : "All payout accounts are verified"}</strong>
+          <small className="muted block">Paystack holds an organiser's first payout until you verify their account: Paystack → Subaccounts → tick it → Verify Subaccounts. Check the name matches the organiser first.</small>
+        </span>
+        <a className="btn primary sm" href="https://dashboard.paystack.com/#/subaccounts" target="_blank" rel="noreferrer">Open Paystack</a>
+        <button className="btn sm" onClick={load}>Refresh</button>
+      </div>
+      {err && <p className="danger-text">{err}</p>}
+      {!rows && !err && <Spinner />}
+      {rows && rows.length === 0 && <p className="muted">No organiser has added a payout account yet.</p>}
+      {rows && rows.length > 0 && (
+        <div className="ops-table-wrap"><table className="ops-table">
+          <thead><tr><th>Organiser</th><th>Account</th><th>Paystack code</th><th>Status</th><th>Paid sales</th><th>Their share</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.user_id}>
+              <td><strong>{r.name || "?"}</strong>{r.username && <small className="muted block">@{r.username}</small>}</td>
+              <td>{r.account_name}<small className="muted block">{r.bank_name} ····{r.account_last4}</small></td>
+              <td><code>{r.subaccount_code || "none"}</code></td>
+              <td>{r.verified === null ? <span className="pill">Unknown</span> : r.verified ? <span className="pill ok">Verified</span> : <span className="pill warn">Needs verifying</span>}{r.active === false && <span className="pill warn">Inactive</span>}</td>
+              <td>{r.sales}<small className="muted block">{r.gross_kobo ? naira(r.gross_kobo) : "₦0"}</small></td>
+              <td>{r.organiser_kobo ? naira(r.organiser_kobo) : "₦0"}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
 
 function AllEvents() {
   const [q, setQ] = useState("");

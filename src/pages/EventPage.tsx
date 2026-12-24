@@ -82,6 +82,7 @@ export default function EventPage() {
   usePageMeta(d?.event?.title || null, d?.event?.description || null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmT, setConfirmT] = useState<any>(null);
+  const [choose, setChoose] = useState(false);
   const [report, setReport] = useState<{ type: "event"; id: string } | null>(null);
   const ticketsRef = useRef<HTMLDivElement>(null);
   const load = useCallback(() => rpc<any>("event_detail", { _id: id }).then(setD).catch(() => setD(null)), [id]);
@@ -147,8 +148,8 @@ export default function EventPage() {
     catch (err) { toast(errText(err), "err"); setBusy(null); }
   }
   function mainAction() {
-    if (available.length === 1) return get(available[0]);
-    ticketsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (types.length === 1 && available.length === 1) return get(available[0]);
+    setChoose(true); // several ticket types: pick one in a sheet
   }
 
   return (
@@ -243,12 +244,35 @@ export default function EventPage() {
       {e.status === "published" && !ended && types.length > 0 && (
         <div className="buybar">
           <span><small className="muted">{from === null ? "Tickets" : "From"}</small><b>{from === null ? "Sold out" : naira(from)}</b></span>
-          <button className="btn primary lg" disabled={!available.length || !!busy} onClick={mainAction}>
-            {busy ? "..." : !available.length ? "Sold out" : available.length === 1 && available[0].price_kobo === 0 ? "Get free ticket" : "Get ticket"}
+          <button className="btn primary lg" disabled={!!busy} onClick={mainAction}>
+            {busy ? "..." : !available.length ? "Sold out · join waitlist" : types.length === 1 && available[0].price_kobo === 0 ? "Get free ticket" : "Get ticket"}
           </button>
         </div>
       )}
       <ReportSheet target={report} onClose={() => setReport(null)} />
+      <Sheet open={choose} title="Choose your ticket" onClose={() => setChoose(false)}>
+        <div className="stack">
+          {types.map((t) => {
+            const wait = wl[t.id];
+            const soldOut = t.remaining <= 0;
+            return (
+              <div key={t.id} className={"pick-tix" + (soldOut ? " out" : "")}>
+                <span className="grow">
+                  <strong>{t.name}</strong>
+                  <small className="muted">{wait?.status === "offered" ? "Held for you" : soldOut ? (wait?.status === "waiting" ? `Sold out · you're #${wait.position} in line` : "Sold out") : `${t.remaining} left`}{t.sales_end ? ` · sales end ${dateTime(t.sales_end)}` : ""}</small>
+                </span>
+                <b>{naira(t.price_kobo)}</b>
+                {soldOut
+                  ? wait?.status === "waiting"
+                    ? <button className="btn sm" disabled={!!busy} onClick={() => waitlist(t, false)}>Leave line</button>
+                    : <button className="btn sm" disabled={!!busy} onClick={() => waitlist(t, true)}>Join waitlist</button>
+                  : <button className="btn primary sm" disabled={!!busy || !open(t)} onClick={() => { setChoose(false); get(t); }}>{busy === t.id ? "..." : t.price_kobo === 0 ? "Get" : "Buy"}</button>}
+              </div>
+            );
+          })}
+          <small className="muted">{d.my_tickets > 0 ? `You already have ${d.my_tickets} ticket${d.my_tickets === 1 ? "" : "s"} for this event. ` : ""}Paid tickets are paid securely with Paystack: card, bank transfer or USSD.</small>
+        </div>
+      </Sheet>
       <Sheet open={!!confirmT} title="Order summary" onClose={() => setConfirmT(null)}>
         {confirmT && (
           <div className="stack">

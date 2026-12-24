@@ -1438,3 +1438,14 @@ button.choice-card.on svg { color: var(--primary); }
 .picker-opt.on { color: var(--primary); font-weight: 600; }
 .picker .menu-label { display: block; padding: 10px 10px 4px; }
 .picker-custom { border: 1px dashed var(--border); border-radius: 14px; }
+
+/* v26: ticket chooser sheet; settings rows with a choice under the label */
+.pick-tix { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); }
+.pick-tix .grow small { margin-top: 2px; }
+.pick-tix b { font-family: Poppins, sans-serif; white-space: nowrap; }
+.pick-tix.out { opacity: .75; }
+.menu-row.stacked { flex-wrap: wrap; align-items: center; }
+.menu-row.stacked .seg { flex: 1 0 100%; display: flex; margin: 4px 0 2px; }
+.menu-row.stacked .seg button { flex: 1; }
+.pill.ok { background: var(--success-soft, rgba(18,161,80,.15)); color: var(--success, #12a150); border-color: transparent; }
+.ops-alert { border-color: var(--warning); }

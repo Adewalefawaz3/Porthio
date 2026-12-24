@@ -33,6 +33,31 @@ Deno.serve(async (req) => {
       return json({ banks: banksCache.list });
     }
 
+    // Porthio admins: every organiser payout account, with Paystack's verified flag. Paystack holds
+    // the first payout to an unverified subaccount, so these need verifying in the Paystack dashboard.
+    if (action === "admin_list") {
+      const { data: isAdmin } = await admin.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (!isAdmin) return json({ error: "Admins only" }, 403);
+      const { data: rows } = await admin.from("organizer_payouts").select("user_id, bank_name, account_name, account_last4, subaccount_code, updated_at");
+      const { data: people } = await admin.from("profiles").select("id, display_name, username").in("id", (rows || []).map((r: any) => r.user_id));
+      const who = new Map((people || []).map((p: any) => [p.id, p]));
+      const list = await Promise.all((rows || []).map(async (r: any) => {
+        r.profiles = who.get(r.user_id);
+        const sub = r.subaccount_code ? await ps(`/subaccount/${r.subaccount_code}`).catch(() => null) : null;
+        const { data: paid } = await admin.from("orders").select("amount_kobo, fee_kobo, events!inner(organizer_id)").eq("status", "paid").eq("events.organizer_id", r.user_id);
+        const gross = (paid || []).reduce((n: number, o: any) => n + o.amount_kobo, 0);
+        const fee = (paid || []).reduce((n: number, o: any) => n + o.fee_kobo, 0);
+        return {
+          user_id: r.user_id, name: r.profiles?.display_name, username: r.profiles?.username, bank_name: r.bank_name, account_name: r.account_name,
+          account_last4: r.account_last4, subaccount_code: r.subaccount_code, updated_at: r.updated_at,
+          verified: sub?.data ? !!sub.data.is_verified : null, active: sub?.data ? sub.data.active !== false : null,
+          sales: (paid || []).length, gross_kobo: gross, organiser_kobo: gross - fee,
+        };
+      }));
+      list.sort((a, b) => Number(a.verified === true) - Number(b.verified === true));
+      return json({ payouts: list });
+    }
+
     const acct = String(body.account_number || "").replace(/\D/g, "");
     const bank = String(body.bank_code || "");
     // "find": the organiser typed only the account number. Try the banks it could belong to and

@@ -290,7 +290,7 @@ function DmPolicyRow() {
     if (error) toast(errText(error), "err"); else { refreshProfile(); toast("Saved", "ok"); }
   }
   return (
-    <div className="menu-row wrap-row">
+    <div className="menu-row stacked">
       <span className="tile t-green"><Icon name="chat" size={18} /></span>
       <span className="grow"><strong>Private messages</strong><small className="muted">Who can start a private chat with you</small></span>
       <span className="seg" role="radiogroup" aria-label="Who can message you privately">
