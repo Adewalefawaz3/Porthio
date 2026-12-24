@@ -21,7 +21,7 @@ export function Picker({ label, value, onChange, groups, placeholder, title, all
   return (
     <div className="field">
       <span>{label}</span>
-      <button type="button" className={"picker-btn" + (value ? "" : " empty")} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className={"picker-btn" + (value ? "" : " picker-empty")} onClick={() => setOpen(true)} aria-haspopup="dialog">
         <span className="grow ellipsis">{value || placeholder || "Choose"}</span>
         <Icon name="chevron" size={16} />
       </button>
