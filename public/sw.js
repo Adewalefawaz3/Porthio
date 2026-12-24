@@ -1,5 +1,5 @@
 // Porthio service worker: makes the app installable and opens fast on weak data.
-const CACHE = "porthio-v4";
+const CACHE = "porthio-v5";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon-192.png"])).then(() => self.skipWaiting()));
 });
@@ -11,11 +11,20 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); return res; }).catch(() => caches.match("/")));
+    // always ask the server first (and skip the browser's copy), so a new version shows straight after a deploy
+    e.respondWith(fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then((res) => {
+      if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); }
+      return res;
+    }).catch(() => caches.match("/")));
     return;
   }
   if (url.pathname.startsWith("/assets/")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      // an old file that's gone comes back as the app page (HTML): never keep that, let the page reload itself
+      const type = res.headers.get("content-type") || "";
+      if (!res.ok || type.includes("text/html")) return new Response("", { status: 404 });
+      const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res;
+    })));
   }
 });
 
